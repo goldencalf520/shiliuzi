@@ -48,11 +48,13 @@ function sign(code: string, ts: number) {
 }
 
 /** QR payload `SLZT:<code>:<unix ts>:<sig>` — valid for QR_TTL_SECONDS, so screenshots go stale. */
-export async function ticketQr(code: string) {
+export async function ticketQr(code: string, format: "svg" | "png" = "svg") {
   const ts = Math.floor(Date.now() / 1000);
   const payload = `SLZT:${code}:${ts}:${sign(code, ts)}`;
-  const svg = await QRCode.toString(payload, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#1f1f1f", light: "#ffffff" } });
-  return { payload, svg, expiresAt: (ts + QR_TTL_SECONDS) * 1000 };
+  const opts = { margin: 1, errorCorrectionLevel: "M" as const, color: { dark: "#1f1f1f", light: "#ffffff" } };
+  const expiresAt = (ts + QR_TTL_SECONDS) * 1000;
+  if (format === "png") return { payload, png: await QRCode.toDataURL(payload, { ...opts, width: 480 }), expiresAt };
+  return { payload, svg: await QRCode.toString(payload, { ...opts, type: "svg" }), expiresAt };
 }
 
 type Parsed = { code: string } | { error: VerifyFailReason; message: string; code: string };

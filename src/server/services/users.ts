@@ -30,6 +30,33 @@ export async function loginWithPhone(phone: string, code: string) {
   return user;
 }
 
+/** Find the user bound to a WeChat openid */
+export async function userByOpenid(openid: string) {
+  const db = await getDb();
+  const [u] = await db.select().from(s.users).where(eq(s.users.wxOpenid, openid));
+  if (u?.bannedAt) throw new ApiError(403, "账号已被停用，请联系平台客服");
+  return u ?? null;
+}
+
+/** Bind an openid to an account (moving it off any previous account) */
+export async function bindOpenid(userId: number, openid: string) {
+  const db = await getDb();
+  await db.update(s.users).set({ wxOpenid: null }).where(and(eq(s.users.wxOpenid, openid), ne(s.users.id, userId)));
+  await db.update(s.users).set({ wxOpenid: openid }).where(eq(s.users.id, userId));
+}
+
+/** Phone verified by WeChat (getPhoneNumber) → existing or new account */
+export async function loginWithVerifiedPhone(phone: string) {
+  const db = await getDb();
+  let [user] = await db.select().from(s.users).where(eq(s.users.phone, phone));
+  if (!user) {
+    [user] = await db.insert(s.users).values({ phone, nickname: `石榴籽${phone.slice(-4)}`, points: 100 }).returning();
+    await notify(user.id, "system", "欢迎加入石榴籽", "新人专享 100 积分已到账，快去发现精彩赛事吧！", "/events");
+  }
+  if (user.bannedAt) throw new ApiError(403, "账号已被停用，请联系平台客服");
+  return user;
+}
+
 export async function updateProfile(userId: number, data: { nickname?: string; city?: string; bio?: string; avatar?: string }) {
   const db = await getDb();
   const patch: Partial<typeof s.users.$inferInsert> = {};

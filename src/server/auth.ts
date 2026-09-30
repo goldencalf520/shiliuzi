@@ -32,6 +32,21 @@ export async function verifyToken(token: string): Promise<number | null> {
   }
 }
 
+/** Short-lived ticket carrying a WeChat openid until the user binds a phone number */
+export async function signWxTicket(openid: string): Promise<string> {
+  return new SignJWT({ openid, typ: "wxbind" }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("15m").sign(secretKey());
+}
+
+export async function verifyWxTicket(ticket: string): Promise<string> {
+  try {
+    const { payload } = await jwtVerify(ticket, secretKey());
+    if (payload.typ === "wxbind" && typeof payload.openid === "string") return payload.openid;
+  } catch {
+    /* fallthrough */
+  }
+  throw new ApiError(400, "微信登录凭证已失效，请重新登录");
+}
+
 export async function setSessionCookie(token: string) {
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,

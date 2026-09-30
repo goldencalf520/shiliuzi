@@ -51,7 +51,7 @@ export const users = pgTable(
     bannedAt: ts("banned_at"),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("users_phone_idx").on(t.phone)],
+  (t) => [uniqueIndex("users_phone_idx").on(t.phone), uniqueIndex("users_wx_openid_idx").on(t.wxOpenid)],
 );
 
 /** 报名人（本人 / 家人 / 朋友） */
@@ -295,6 +295,8 @@ export const orders = pgTable(
     address: jsonb("address").$type<AddressInfo | null>(),
     trackingNo: text("tracking_no"),
     payMethod: text("pay_method"),
+    /** 微信支付交易号 transaction_id */
+    payTradeNo: text("pay_trade_no"),
     paidAt: ts("paid_at"),
     expireAt: ts("expire_at"),
     refundAmount: integer("refund_amount"),

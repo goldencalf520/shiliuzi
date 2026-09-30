@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:setup": "tsx scripts/db-setup.ts",
-    "db:reset": "tsx scripts/db-setup.ts --reset"
+    "db:reset": "tsx scripts/db-setup.ts --reset",
+    "test:wxpay": "tsx --conditions=react-server scripts/test-wxpay.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.8",

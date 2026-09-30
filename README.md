@@ -1,7 +1,7 @@
 # 爱我石榴籽 · 赛事票证与运动社区平台
 
 基于《石榴籽页面》产品原型（47 张）实现的全栈网站：**用户端 H5 + 商家工作台 + 赛事方工作台 + 平台管理后台（PC）+ REST API**。
-一套 Next.js 代码直接部署到 **Vercel**；H5 页面按小程序尺寸与交互设计，后续小程序复用同一套 API 与业务规则（见 [docs/miniprogram.md](docs/miniprogram.md)）。
+一套 Next.js 代码直接部署到 **Vercel**；**微信小程序**位于 [`miniapp/`](miniapp/README.md)（Taro + React），与网站共用同一套 API 与业务规则（`src/shared`）。
 
 ## 功能地图
 
@@ -96,7 +96,15 @@ docs/                     API 与小程序规划文档
 - **票根福利**：持有赛事电子票（票根）的用户购买商家商品自动享受「票根立减」；支付赛事订单后发放票根福利券。
 - **赛事上架**：草稿 → 完整性检查（基础信息 / 图文详情 / 票种库存 / 标签）→ 提交审核 → 平台通过上架或驳回（附原因）。
 
+## 微信小程序
+
+见 [miniapp/README.md](miniapp/README.md)：用户端 + 商家/赛事方工作台共 49 个页面，微信一键登录（`code2Session` + 手机号授权绑定）、微信支付 v3 JSAPI（签名回调置为已支付、退款原路退回）、`wx.scanCode` 扫码核销。未配置微信参数时自动回退为短信验证码登录与演示支付。
+
+```bash
+npm run test:wxpay   # 离线校验微信支付签名 / 回调验签 / 报文解密
+```
+
 ## 说明
 
 - 图片素材裁剪自原型图，仅作占位，正式上线请替换为正式素材（`public/images/`）。
-- 微信支付、短信、实名核验、人脸核验为**模拟实现**，接口位置已预留：`/api/v1/orders/:id/pay`、`/api/v1/auth/sms`、`/api/v1/me/realname`、`/api/v1/auth/wechat`。
+- 微信登录与微信支付已按官方接口实现，配置环境变量后启用（见 `.env.example`）；短信、实名核验、人脸核验仍为**模拟实现**（`/api/v1/auth/sms`、`/api/v1/me/realname`）。

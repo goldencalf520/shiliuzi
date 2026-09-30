@@ -9,6 +9,7 @@ import { ageAt } from "@/shared/idcard";
 import { PAY_TIMEOUT_MINUTES, POINTS_PER_YUAN } from "@/shared/constants";
 import { yuan } from "@/shared/format";
 import { notify } from "./messages";
+import { jsapiPrepay, mockPayAllowed, requestWxRefund, wechatPayEnabled } from "../wechat";
 import { stubCount } from "./users";
 
 const MINUTE = 60000;
@@ -231,7 +232,7 @@ export async function createEventOrder(userId: number, input: EventOrderInput) {
       }));
   await db.insert(s.orderParticipants).values(holders);
 
-  if (payAmount === 0) return payOrder(userId, order.id);
+  if (payAmount === 0) return markOrderPaid(order.id, { payMethod: "free" });
   return order;
 }
 
@@ -360,18 +361,54 @@ export async function createMallOrder(userId: number, input: MallOrderInput) {
   );
   const cartIds = input.items.map((i) => i.cartItemId).filter((x): x is number => !!x);
   if (cartIds.length) await db.delete(s.cartItems).where(and(eq(s.cartItems.userId, userId), inArray(s.cartItems.id, cartIds)));
-  if (payAmount === 0) return payOrder(userId, order.id);
+  if (payAmount === 0) return markOrderPaid(order.id, { payMethod: "free" });
   return order;
 }
 
 /* ───────── payment (mock WeChat Pay) ───────── */
 
-export async function payOrder(userId: number, orderId: number) {
+/**
+ * Pay an order. Mock channel marks it paid immediately (demo / web);
+ * "wxpay" returns wx.requestPayment params — the order is marked paid by the signed WeChat Pay callback.
+ */
+export async function payOrder(userId: number, orderId: number, channel: "mock" | "wxpay" = "mock") {
   await expireStaleOrders();
   const db = await getDb();
   const [o] = await db.select().from(s.orders).where(and(eq(s.orders.id, orderId), eq(s.orders.userId, userId)));
   assert(o, 404, "订单不存在");
   assert(o.status === "pending", 400, o.status === "cancelled" ? "订单已超时取消，请重新下单" : "订单状态不支持支付");
+  if (channel === "wxpay" && wechatPayEnabled()) {
+    const [u] = await db.select({ openid: s.users.wxOpenid }).from(s.users).where(eq(s.users.id, userId));
+    assert(u?.openid, 400, "请使用微信登录后再支付");
+    let description = "石榴籽订单";
+    if (o.eventId) {
+      const [ev] = await db.select({ title: s.events.title }).from(s.events).where(eq(s.events.id, o.eventId));
+      description = ev?.title ?? description;
+    } else {
+      const items = await db.select({ title: s.orderItems.title }).from(s.orderItems).where(eq(s.orderItems.orderId, o.id));
+      description = items.map((i) => i.title).join("、") || description;
+    }
+    const payment = await jsapiPrepay({ orderNo: o.orderNo, description, amount: o.payAmount, openid: u.openid, expireAt: o.expireAt });
+    return { order: o, payment };
+  }
+  assert(mockPayAllowed(), 400, "请在微信小程序中完成支付");
+  const paid = await markOrderPaid(o.id, { payMethod: "wechat" });
+  return { order: paid, payment: null };
+}
+
+/** Transition a pending order to paid and run all side effects (tickets, points, coupons, messages). Idempotent. */
+export async function markOrderPaid(orderId: number, pay: { payMethod: string; tradeNo?: string; amount?: number }) {
+  const db = await getDb();
+  const [o] = await db.select().from(s.orders).where(eq(s.orders.id, orderId));
+  assert(o, 404, "订单不存在");
+  if (o.status !== "pending") {
+    // Already processed (duplicate callback) — nothing to do
+    if (o.paidAt) return o;
+    // Paid after local timeout: WeChat still took the money, so honour it
+    assert(o.status === "cancelled" && pay.tradeNo, 409, "订单状态已变化，请刷新");
+  }
+  if (pay.amount != null) assert(pay.amount === o.payAmount, 400, "支付金额与订单不一致");
+  const userId = o.userId;
 
   const now = new Date();
   let auditStatus = o.auditStatus;
@@ -382,8 +419,8 @@ export async function payOrder(userId: number, orderId: number) {
   }
   const [paid] = await db
     .update(s.orders)
-    .set({ status: "paid", paidAt: now, payMethod: "wechat", auditStatus })
-    .where(and(eq(s.orders.id, o.id), eq(s.orders.status, "pending")))
+    .set({ status: "paid", paidAt: now, payMethod: pay.payMethod, payTradeNo: pay.tradeNo ?? null, auditStatus })
+    .where(and(eq(s.orders.id, o.id), eq(s.orders.status, o.status)))
     .returning();
   assert(paid, 409, "订单状态已变化，请刷新");
 
@@ -495,6 +532,10 @@ export async function processRefund(orderId: number, opts: { orgId?: number; ful
   if (opts.orgId) assert(o.orgId === opts.orgId, 403, "无权处理该订单");
   assert(o.status === "refunding" || o.status === "paid", 400, "当前订单状态不支持退款");
   const amount = opts.full || o.refundAmount == null ? o.payAmount : o.refundAmount;
+  if (o.payMethod === "wxpay" && wechatPayEnabled() && amount > 0) {
+    // Real money goes back through WeChat Pay; the refund callback only confirms completion
+    await requestWxRefund({ orderNo: o.orderNo, refundNo: `${o.orderNo}R`, refund: amount, total: o.payAmount, reason: opts.reason ?? o.refundReason ?? undefined });
+  }
   await db
     .update(s.orders)
     .set({ refundAmount: amount, refundReason: opts.reason ?? o.refundReason ?? "商家退款" })
