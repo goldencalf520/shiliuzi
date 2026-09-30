@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
@@ -148,6 +148,7 @@ export function NavBar({
   className,
   capsule = true,
   backHref,
+  fallbackHref = "/",
 }: {
   title?: ReactNode;
   back?: boolean;
@@ -156,7 +157,10 @@ export function NavBar({
   tone?: "white" | "brand" | "transparent" | "blue";
   className?: string;
   capsule?: boolean;
+  /** Always navigate here instead of going back (e.g. leaving a payment result page) */
   backHref?: string;
+  /** Go back through history, or here when there is no in-app history (page opened directly) */
+  fallbackHref?: string;
 }) {
   const router = useRouter();
   const dark = tone === "brand" || tone === "blue";
@@ -175,7 +179,7 @@ export function NavBar({
         {back && (
           <button
             aria-label="返回"
-            onClick={() => (backHref ? router.push(backHref) : window.history.length > 1 ? router.back() : router.push("/"))}
+            onClick={() => (backHref ? router.push(backHref) : goBack(router, fallbackHref))}
             className={cn("flex h-8 w-8 items-center justify-center rounded-full", tone === "transparent" && "bg-black/25 text-white")}
           >
             <ChevronLeft size={24} />
@@ -194,6 +198,52 @@ export function NavBar({
       </div>
     </header>
   );
+}
+
+/*
+ * history.length can't tell whether the previous entry belongs to this site (a new tab already
+ * counts as one entry), so count how many in-app pages sit behind the current one.
+ */
+let navDepth = 0;
+let popped = false;
+let skipNext = false;
+
+/** Mounted once in the root layout */
+export function NavTracker() {
+  const path = usePathname();
+  const last = useRef(path);
+  useEffect(() => {
+    const onPop = () => (popped = true);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  useEffect(() => {
+    // Compare with the last path (not a first-run flag) so Strict Mode's double effect run is harmless
+    if (path === last.current) return;
+    last.current = path;
+    if (skipNext) skipNext = false;
+    else if (popped) navDepth = Math.max(0, navDepth - 1);
+    else navDepth += 1;
+    popped = false;
+  }, [path]);
+  return null;
+}
+
+/** Go back when the previous page is part of this site, otherwise navigate to `fallback` */
+export function goBack(router: ReturnType<typeof useRouter>, fallback = "/") {
+  let fromSite = navDepth > 0;
+  if (!fromSite && !skipNext) {
+    try {
+      // First page of this load, reached from another page of the site (full page load)
+      fromSite = !!document.referrer && new URL(document.referrer).origin === window.location.origin && window.history.length > 1;
+    } catch {
+      /* malformed referrer */
+    }
+  }
+  if (fromSite) return router.back();
+  // replace, not push: a pushed fallback would put this page back in history and let two pages loop
+  skipNext = true;
+  router.replace(fallback);
 }
 
 /** Mimics the WeChat mini program capsule so the H5 feels identical to the future mini program. */

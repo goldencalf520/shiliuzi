@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronRight } from "lucide-react";
 import { getCurrentUser } from "@/server/auth";
 import { getCity, listCompanies, recordView } from "@/server/services/industry";
-import { FavoriteStar, FilterBar } from "@/components/industry/client";
+import { BackButton, FavoriteStar, FilterBar } from "@/components/industry/client";
 import { CompanyCard } from "@/components/industry/cards";
 import { ageGroup, industryFilter, scaleFilter, tagFilter } from "@/components/industry/filters";
 import { Skyline } from "@/components/industry/visuals";
@@ -39,9 +39,7 @@ export default async function CityPage({ params, searchParams }: { params: Promi
   return (
     <div className="min-h-dvh bg-page pb-8">
       <header className="sticky top-0 z-30 flex h-12 items-center gap-1 bg-white/95 px-2 backdrop-blur">
-        <Link href={`/industry/provinces/${province.code}`} aria-label="返回" className="flex h-8 w-8 items-center justify-center">
-          <ChevronLeft size={24} />
-        </Link>
+        <BackButton fallback={`/industry/provinces/${province.code}`} />
         <nav className="flex min-w-0 flex-1 items-center gap-1 text-[16px] font-semibold">
           <Link href={`/industry/provinces/${province.code}`} className="shrink-0">
             {province.name}

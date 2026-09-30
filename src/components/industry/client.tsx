@@ -3,12 +3,21 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronRight, Phone, Search, Star, Trash2, XCircle } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Phone, Search, Star, Trash2, XCircle } from "lucide-react";
 import { api } from "@/lib/api";
-import { Button, Sheet, confirmDialog, toast, useAction } from "../client";
+import { Button, Sheet, confirmDialog, goBack, toast, useAction } from "../client";
 import { cn } from "../ui";
 import { DEMAND_DESC_MAX } from "@/shared/industry";
 import { ProvinceMark } from "./visuals";
+
+export function BackButton({ fallback }: { fallback: string }) {
+  const router = useRouter();
+  return (
+    <button type="button" aria-label="返回" onClick={() => goBack(router, fallback)} className="flex h-8 w-8 items-center justify-center">
+      <ChevronLeft size={24} />
+    </button>
+  );
+}
 
 /* ───────────────────────── 筛选条 ───────────────────────── */
 
@@ -385,7 +394,7 @@ export function SearchHeader({ q, autoFocus }: { q: string; autoFocus?: boolean 
           </button>
         )}
       </label>
-      <button type="button" onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))} className="shrink-0 text-[15px]">
+      <button type="button" onClick={() => goBack(router, "/")} className="shrink-0 text-[15px]">
         取消
       </button>
     </form>

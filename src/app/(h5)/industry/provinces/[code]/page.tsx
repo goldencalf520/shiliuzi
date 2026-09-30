@@ -29,7 +29,7 @@ export default async function ProvincePage({ params, searchParams }: { params: P
       <div className="relative h-[230px] overflow-hidden">
         <Skyline seed={p.name} hue={p.hue} className="absolute inset-0 h-full w-full" />
         <div className="absolute inset-0 bg-gradient-to-b from-ind-700/70 via-ind-600/30 to-transparent" />
-        <NavBar tone="transparent" capsule={false} className="absolute inset-x-0 top-0 [&_button]:bg-transparent" backHref="/industry/provinces" />
+        <NavBar tone="transparent" capsule={false} className="absolute inset-x-0 top-0 [&_button]:bg-transparent" fallbackHref="/industry/provinces" />
         <div className="absolute top-14 left-5 text-white">
           <h1 className="text-[34px] font-black tracking-wide drop-shadow">{p.name}</h1>
           <p className="mt-1 text-[14px] font-semibold text-amber-300 drop-shadow">{p.slogan}</p>

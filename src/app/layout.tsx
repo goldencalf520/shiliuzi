@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { DialogHost, Toaster } from "@/components/client";
+import { DialogHost, NavTracker, Toaster } from "@/components/client";
 import "./globals.css";
 
 // Every page reads live data from the database
@@ -26,6 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <Toaster />
         <DialogHost />
+        <NavTracker />
       </body>
     </html>
   );
