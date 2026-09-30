@@ -15,7 +15,7 @@ export function LogoutButton({ children }: { children: ReactNode }) {
       onClick={async () => {
         if (!(await confirmDialog("确定退出登录吗？"))) return;
         await api("/auth/logout", { body: {} });
-        router.replace("/");
+        router.replace("/ticketing");
         router.refresh();
       }}
     >

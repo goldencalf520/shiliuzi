@@ -9,6 +9,7 @@ import { hashIdNo, newOrderNo, newTicketCode } from "../ids";
 import { maskIdNo, parseBirth, parseGender, withCheckDigit } from "@/shared/idcard";
 import type { Sponsor } from "@/shared/types";
 import { DEFAULT_AGREEMENT } from "@/shared/defaults";
+import { seedIndustry, seedIndustryIfEmpty } from "./seed-industry";
 
 export { DEFAULT_AGREEMENT };
 
@@ -37,7 +38,8 @@ type TT = Partial<typeof s.ticketTypes.$inferInsert> & { name: string; price: nu
 
 export async function seedIfEmpty(db: DB): Promise<boolean> {
   const rows = await db.select({ n: sql<number>`count(*)::int` }).from(s.users);
-  if ((rows[0]?.n ?? 0) > 0) return false;
+  // Databases seeded before the industry platform existed still get its demo data
+  if ((rows[0]?.n ?? 0) > 0) return seedIndustryIfEmpty(db);
   await seed(db);
   return true;
 }
@@ -792,4 +794,6 @@ export async function seed(db: DB) {
   );
 
   void [e2, e4, e7, e8, e9, e10, e12, e14, e17, e18, admin];
+
+  await seedIndustry(db);
 }

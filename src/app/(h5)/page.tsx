@@ -1,172 +1,82 @@
 import Link from "next/link";
-import { Bell, ChevronDown, ChevronRight, Gift, Search, Ticket, TicketCheck, Trophy } from "lucide-react";
-import { getCurrentUser } from "@/server/auth";
-import { listBanners, listEvents } from "@/server/services/events";
-import { unreadByCategory } from "@/server/services/messages";
-import { cartCount } from "@/server/services/mall";
-import { Carousel, SwitchList } from "@/components/carousel";
-import { EventMini, EventRow } from "@/components/event";
-import { Card, Empty, LinkButton } from "@/components/ui";
-import { Mascot } from "@/components/mascot";
-import { UserTabBar } from "@/components/tabbar";
-import { SPORTS } from "@/shared/constants";
+import { Compass, Flame, Handshake, Search, ShoppingCart, Ticket } from "lucide-react";
+import { listCompanies, listHotProvinces } from "@/server/services/industry";
+import { CompanyCard, SectionTitle } from "@/components/industry/cards";
+import { NetworkArt, Skyline } from "@/components/industry/visuals";
+import { IndustryTabBar } from "@/components/tabbar";
+import { fmtStat } from "@/shared/industry";
+
+export const metadata = { title: { absolute: "石榴籽 · 全国产业资源对接平台" } };
 
 const QUICK = [
-  { href: "/events?mode=compete", label: "赛事报名", sub: "报名参赛", icon: Trophy, color: "from-rose-400 to-brand-500" },
-  { href: "/events?mode=watch", label: "观赛购票", sub: "现场观赛", icon: Ticket, color: "from-pink-400 to-rose-500" },
-  { href: "/tickets", label: "电子票", sub: "便捷入场", icon: TicketCheck, color: "from-violet-400 to-indigo-500" },
-  { href: "/mall?stub=1", label: "票根福利", sub: "优惠多多", icon: Gift, color: "from-sky-400 to-blue-500" },
+  { href: "/industry/provinces", label: "按省份查产业", icon: Compass, bg: "linear-gradient(135deg,#4f8dff,#1f63ff)" },
+  { href: "/industry/sectors", label: "热门产业", icon: Flame, bg: "linear-gradient(135deg,#ffc53d,#ff9500)" },
+  { href: "/industry/publish?kind=buy", label: "我要采购", icon: ShoppingCart, bg: "linear-gradient(135deg,#ff8a3d,#ff5a1f)" },
+  { href: "/industry/publish?kind=supply", label: "我要对接", icon: Handshake, bg: "linear-gradient(135deg,#35d0c8,#12a7b8)" },
+  { href: "/ticketing", label: "票务平台", icon: Ticket, bg: "linear-gradient(135deg,#ff5a92,#ec1263)" },
 ];
 
-const SPORT_CHIPS = [
-  { key: "basketball", icon: "🏀" },
-  { key: "football", icon: "⚽" },
-  { key: "family", icon: "👨‍👧" },
-  { key: "running", icon: "🏃" },
-  { key: "badminton", icon: "🏸" },
-  { key: "market", icon: "🎪" },
-  { key: "swimming", icon: "🏊" },
-] as const;
-
-export default async function HomePage() {
-  const user = await getCurrentUser();
-  const city = user?.city || "广州市";
-  const [banners, featured, nearby, hot, unread, cart] = await Promise.all([
-    listBanners("home"),
-    listEvents({ featured: true, limit: 8 }),
-    listEvents({ city, limit: 6 }),
-    listEvents({ sort: "hot", limit: 6 }),
-    user ? unreadByCategory(user.id) : Promise.resolve({ total: 0 }),
-    user ? cartCount(user.id) : Promise.resolve(0),
-  ]);
+export default async function IndustryHomePage() {
+  const [hot, recommended] = await Promise.all([listHotProvinces(6), listCompanies({ recommended: true, limit: 4 })]);
+  const companies = recommended.rows.length >= 2 ? recommended.rows : (await listCompanies({ limit: 4 })).rows;
 
   return (
-    <div className="bg-brand-soft pb-2">
-      <header className="sticky top-0 z-30 flex items-center gap-2.5 bg-[#ffe9f0]/90 px-4 py-2.5 backdrop-blur">
-        <Link href={`/events?city=${encodeURIComponent(city)}`} className="flex shrink-0 items-center text-[15px] font-semibold">
-          {city.replace("市", "")}
-          <ChevronDown size={16} />
-        </Link>
-        <Link href="/events?focus=1" className="flex h-9 flex-1 items-center gap-2 rounded-full bg-white px-3.5 text-[13px] text-gray-400">
-          <Search size={16} />
-          搜索赛事、球队、商家
-        </Link>
-        <Link href="/messages" className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white" aria-label="消息">
-          <Bell size={19} />
-          {unread.total > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-brand-500 px-1 text-center text-[10px] leading-4 text-white">{unread.total}</span>}
+    <div className="min-h-dvh bg-page">
+      <header className="relative overflow-hidden bg-ind-hero px-4 pt-7 pb-14 text-white">
+        <NetworkArt className="pointer-events-none absolute -top-2 -right-6 w-[58%] max-w-[260px] opacity-90" />
+        <div className="relative">
+          <h1 className="text-[24px] leading-tight font-black tracking-wide drop-shadow-sm">
+            石榴籽全国产业
+            <br className="min-[400px]:hidden" />
+            对接平台
+          </h1>
+          <p className="mt-2 text-[14px] text-white/85">产业信息透明化　资源对接高效化</p>
+        </div>
+        <Link href="/industry/search?focus=1" className="relative mt-5 flex h-11 items-center gap-2 rounded-full bg-white pr-2 pl-4 text-[14px] text-gray-400 shadow-lg">
+          <Search size={18} />
+          <span className="flex-1">搜索产业 / 企业 / 地区</span>
+          <Search size={20} className="text-ind-500" />
         </Link>
       </header>
 
-      <div className="space-y-3 px-3">
-        <Carousel slides={banners} />
-
-        <div className="grid grid-cols-4 gap-2">
+      <div className="relative -mt-7 space-y-3 px-3">
+        <nav className="grid grid-cols-5 rounded-2xl bg-white px-0.5 py-4 shadow-card">
           {QUICK.map((q) => (
-            <Link key={q.label} href={q.href} className="flex flex-col items-center rounded-2xl bg-white py-3 shadow-card">
-              <span className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br ${q.color} text-white shadow-md`}>
-                <q.icon size={22} />
+            <Link key={q.label} href={q.href} className="flex flex-col items-center gap-2">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-md" style={{ backgroundImage: q.bg }}>
+                <q.icon size={24} strokeWidth={2.2} />
               </span>
-              <span className="mt-1.5 text-[13px] font-semibold">{q.label}</span>
-              <span className="text-[10px] text-muted">{q.sub}</span>
+              <span className="text-center text-[11.5px] leading-tight font-medium whitespace-nowrap text-gray-800">{q.label}</span>
             </Link>
           ))}
-        </div>
+        </nav>
 
-        <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3">
-          {SPORT_CHIPS.map((c, i) => (
-            <Link
-              key={c.key}
-              href={`/events?sport=${c.key}`}
-              className={`flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-[13px] ${i === 0 ? "bg-brand-gradient text-white" : "bg-white text-gray-700"}`}
-            >
-              <span>{c.icon}</span>
-              {SPORTS[c.key]}
-            </Link>
-          ))}
-        </div>
-
-        <Card className="p-3.5">
-          <div className="mb-2.5 flex items-center justify-between">
-            <h2 className="text-[16px] font-bold">精选推荐</h2>
-            <Link href="/events" className="flex items-center text-xs text-muted">
-              更多赛事 <ChevronRight size={14} />
-            </Link>
-          </div>
-          <div className="no-scrollbar -mx-3.5 flex gap-2.5 overflow-x-auto px-3.5">
-            {featured.map((e) => (
-              <EventMini key={e.id} e={e} />
+        <section className="rounded-2xl bg-white p-3.5 shadow-card">
+          <SectionTitle title="热门省份" more="更多" href="/industry/provinces" />
+          <div className="no-scrollbar -mx-3.5 flex gap-2 overflow-x-auto px-3.5">
+            {hot.map((p) => (
+              <Link key={p.code} href={`/industry/provinces/${p.code}`} className="relative h-[112px] w-[calc((100%-24px)/4)] min-w-[76px] shrink-0 overflow-hidden rounded-xl">
+                <Skyline seed={p.name} hue={p.hue} className="absolute inset-0 h-full w-full" />
+                <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+                <span className="absolute bottom-2 left-2 text-white">
+                  <span className="block text-[15px] font-bold">{p.name}</span>
+                  <span className="text-[11px] text-white/85">{fmtStat(p.companyStat)}企业</span>
+                </span>
+              </Link>
             ))}
           </div>
-        </Card>
+        </section>
 
-        <div className="flex gap-2">
-          <Link href="/mall?stub=1" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-card bg-gradient-to-r from-brand-100 to-brand-50 p-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-gradient text-white">
-              <Gift size={20} />
-            </span>
-            <div className="min-w-0">
-              <p className="font-bold text-brand-600">票根福利</p>
-              <p className="truncate text-[11px] text-brand-400">凭票根享周边商家优惠</p>
-            </div>
-            <span className="ml-auto shrink-0 rounded-full bg-white px-2 py-1 text-[11px] text-brand-500">去领取 ›</span>
-          </Link>
-          <div className="flex shrink-0 items-center gap-1 rounded-card bg-white px-2">
-            {["优选", "乳业", "咖啡"].map((n, i) => (
-              <span key={n} className={`flex h-8 w-8 items-center justify-center rounded-full text-[10px] font-bold text-white ${["bg-brand-500", "bg-blue-600", "bg-gray-900"][i]}`}>
-                {n}
-              </span>
+        <section className="pb-2">
+          <SectionTitle title="推荐企业" more="更多" href="/industry/search?tab=company" className="px-1 pt-1" />
+          <div className="space-y-2.5">
+            {companies.map((row) => (
+              <CompanyCard key={row.company.id} row={row} variant="connect" />
             ))}
           </div>
-        </div>
-
-        {!user && (
-          <Card className="flex items-center gap-3 p-3">
-            <Mascot size={44} />
-            <div className="min-w-0 flex-1">
-              <p className="font-bold">登录石榴籽</p>
-              <p className="text-xs text-muted">发现更多精彩赛事和专属福利</p>
-            </div>
-            <LinkButton href="/login" size="sm">
-              立即登录
-            </LinkButton>
-          </Card>
-        )}
-
-        <Card className="p-3.5">
-          <SwitchList
-            tabs={[
-              {
-                key: "near",
-                label: `${city.replace("市", "")}赛事`,
-                content: nearby.length ? (
-                  <div className="-mx-1 space-y-2">
-                    {nearby.map((e) => (
-                      <EventRow key={e.id} e={e} />
-                    ))}
-                  </div>
-                ) : (
-                  <Empty title="同城暂无赛事" desc="去看看全国热门赛事吧" />
-                ),
-              },
-              {
-                key: "hot",
-                label: "热门赛事",
-                content: (
-                  <div className="-mx-1 space-y-2">
-                    {hot.map((e) => (
-                      <EventRow key={e.id} e={e} />
-                    ))}
-                  </div>
-                ),
-              },
-            ]}
-          />
-          <Link href="/events" className="mt-3 flex items-center justify-center gap-1 text-xs text-muted">
-            查看全部赛事 <ChevronRight size={13} />
-          </Link>
-        </Card>
+        </section>
       </div>
-      <UserTabBar active="home" cartCount={cart} />
+      <IndustryTabBar active="home" />
     </div>
   );
 }

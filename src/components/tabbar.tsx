@@ -1,21 +1,26 @@
 import Link from "next/link";
-import { BarChart3, ClipboardList, House, LayoutDashboard, MessageCircle, Package, ScanLine, ShoppingBag, Trophy, User, UsersRound } from "lucide-react";
+import { BarChart3, ClipboardList, House, Star, LayoutDashboard, MessageCircle, Package, ScanLine, ShoppingBag, Trophy, User, UsersRound } from "lucide-react";
 import { cn } from "./ui";
 
 type Item = { key: string; href: string; label: string; icon: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>; badge?: number };
 
-function Bar({ items, active, tone }: { items: Item[]; active: string; tone: "brand" | "blue" }) {
+const ACTIVE_TEXT = { brand: "text-brand-500", blue: "text-sky-brand", ind: "text-ind-500" } as const;
+
+function Bar({ items, active, tone }: { items: Item[]; active: string; tone: keyof typeof ACTIVE_TEXT }) {
   return (
     <>
       <div className="h-[68px]" />
-      <nav className="safe-bottom fixed bottom-0 left-1/2 z-40 grid w-full max-w-[480px] -translate-x-1/2 grid-cols-5 border-t border-line bg-white/95 pt-1.5 backdrop-blur">
+      <nav
+        className="safe-bottom fixed bottom-0 left-1/2 z-40 grid w-full max-w-[480px] -translate-x-1/2 border-t border-line bg-white/95 pt-1.5 backdrop-blur"
+        style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+      >
         {items.map((it) => {
           const on = it.key === active;
           const Icon = it.icon;
           return (
             <Link key={it.key} href={it.href} className="relative flex flex-col items-center gap-0.5 py-0.5">
-              <Icon size={23} strokeWidth={on ? 2.3 : 1.7} className={on ? (tone === "blue" ? "text-sky-brand" : "text-brand-500") : "text-gray-500"} />
-              <span className={cn("text-[11px]", on ? (tone === "blue" ? "font-semibold text-sky-brand" : "font-semibold text-brand-500") : "text-gray-500")}>{it.label}</span>
+              <Icon size={23} strokeWidth={on ? 2.3 : 1.7} className={on ? ACTIVE_TEXT[tone] : "text-gray-500"} />
+              <span className={cn("text-[11px]", on ? cn("font-semibold", ACTIVE_TEXT[tone]) : "text-gray-500")}>{it.label}</span>
               {!!it.badge && (
                 <span className="absolute top-0 left-1/2 ml-2 min-w-4 rounded-full bg-brand-500 px-1 text-center text-[10px] leading-4 text-white">{it.badge > 99 ? "99+" : it.badge}</span>
               )}
@@ -33,7 +38,7 @@ export function UserTabBar({ active, cartCount }: { active: "home" | "events" | 
       tone="brand"
       active={active}
       items={[
-        { key: "home", href: "/", label: "首页", icon: House },
+        { key: "home", href: "/ticketing", label: "首页", icon: House },
         { key: "events", href: "/events", label: "赛事", icon: Trophy },
         { key: "community", href: "/community", label: "社区", icon: MessageCircle },
         { key: "mall", href: "/mall", label: "商城", icon: ShoppingBag, badge: cartCount },
@@ -70,6 +75,21 @@ export function MerchantTabBar({ active }: { active: "home" | "products" | "orde
         { key: "orders", href: "/merchant/orders", label: "订单", icon: ClipboardList },
         { key: "verify", href: "/merchant/verify", label: "核销", icon: ScanLine },
         { key: "me", href: "/me", label: "我的", icon: User },
+      ]}
+    />
+  );
+}
+
+/** 全国产业资源对接平台 */
+export function IndustryTabBar({ active }: { active: "home" | "favorites" | "me" }) {
+  return (
+    <Bar
+      tone="ind"
+      active={active}
+      items={[
+        { key: "home", href: "/", label: "首页", icon: House },
+        { key: "favorites", href: "/industry/favorites", label: "收藏", icon: Star },
+        { key: "me", href: "/industry/me", label: "我的", icon: User },
       ]}
     />
   );

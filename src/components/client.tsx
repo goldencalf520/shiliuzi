@@ -182,7 +182,7 @@ export function NavBar({
           </button>
         )}
         {home && (
-          <Link href="/" aria-label="首页" className={cn("flex h-8 w-8 items-center justify-center rounded-full", tone === "transparent" && "bg-black/25 text-white")}>
+          <Link href="/ticketing" aria-label="首页" className={cn("flex h-8 w-8 items-center justify-center rounded-full", tone === "transparent" && "bg-black/25 text-white")}>
             <Home size={19} />
           </Link>
         )}
@@ -544,19 +544,19 @@ export function Tabs<T extends string>({
   onChange?: (v: T) => void;
   items: { value: T; label: ReactNode; href?: string; badge?: number }[];
   className?: string;
-  tone?: "brand" | "blue";
+  tone?: "brand" | "blue" | "ind";
 }) {
   return (
     <div className={cn("no-scrollbar flex gap-1 overflow-x-auto", className)}>
       {items.map((it) => {
         const on = it.value === value;
         const inner = (
-          <span className={cn("relative flex h-11 shrink-0 flex-col items-center justify-center px-3 text-[15px] whitespace-nowrap", on ? "font-bold text-ink" : "text-gray-500")}>
+          <span className={cn("relative flex h-11 shrink-0 flex-col items-center justify-center px-3 text-[15px] whitespace-nowrap", on ? (tone === "ind" ? "font-bold text-ind-500" : "font-bold text-ink") : "text-gray-500")}>
             <span className="flex items-center gap-1">
               {it.label}
               {!!it.badge && <span className={cn("rounded-full px-1.5 text-[10px] leading-4 text-white", tone === "blue" ? "bg-sky-brand" : "bg-brand-400")}>{it.badge}</span>}
             </span>
-            {on && <span className={cn("absolute bottom-1 h-[3px] w-5 rounded-full", tone === "blue" ? "bg-sky-brand" : "bg-brand-500")} />}
+            {on && <span className={cn("absolute bottom-1 h-[3px] rounded-full", tone === "ind" ? "w-8 bg-ind-500" : tone === "blue" ? "w-5 bg-sky-brand" : "w-5 bg-brand-500")} />}
           </span>
         );
         return it.href ? (

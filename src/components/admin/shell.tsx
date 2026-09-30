@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { BarChart3, Building2, ClipboardList, ExternalLink, LayoutDashboard, LogOut, Menu, MessageSquareWarning, ScanLine, Settings2, Trophy, Users, X } from "lucide-react";
+import { BarChart3, Building2, ClipboardList, ExternalLink, Factory, Handshake, LayoutDashboard, LogOut, Menu, MessageSquareWarning, ScanLine, Settings2, Trophy, Users, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { Mascot } from "../mascot";
 import { cn } from "../ui";
@@ -17,7 +17,12 @@ const NAV = [
   { href: "/admin/posts", label: "社区内容审核", icon: MessageSquareWarning },
   { href: "/admin/verifications", label: "核销记录", icon: ScanLine },
   { href: "/admin/ops", label: "运营配置", icon: Settings2 },
+  { href: "/admin/industry", label: "产业对接需求", icon: Handshake, badge: "demands" },
+  { href: "/admin/industry/companies", label: "产业企业库", icon: Factory },
 ] as const;
+
+const isActive = (href: string, path: string) =>
+  href === "/admin" || href === "/admin/industry" ? path === href : path.startsWith(href);
 
 export function AdminShell({ user, badges, children }: { user: { nickname: string; phone: string }; badges: Record<string, number>; children: React.ReactNode }) {
   const path = usePathname();
@@ -26,7 +31,7 @@ export function AdminShell({ user, badges, children }: { user: { nickname: strin
   const nav = (
     <nav className="space-y-1 p-3">
       {NAV.map((n) => {
-        const on = n.href === "/admin" ? path === "/admin" : path.startsWith(n.href);
+        const on = isActive(n.href, path);
         const b = "badge" in n ? badges[n.badge] : 0;
         return (
           <Link key={n.href} href={n.href} onClick={() => setOpen(false)} className={cn("flex h-10 items-center gap-3 rounded-lg px-3 text-[14px]", on ? "bg-brand-500 text-white" : "text-gray-300 hover:bg-white/10")}>
@@ -51,7 +56,7 @@ export function AdminShell({ user, badges, children }: { user: { nickname: strin
         {nav}
         <div className="mt-auto border-t border-white/10 p-4 text-xs text-gray-400">
           <Link href="/" className="flex items-center gap-1 hover:text-white">
-            <ExternalLink size={13} /> 打开用户端（H5）
+            <ExternalLink size={13} /> 打开网站首页
           </Link>
         </div>
       </aside>
@@ -75,7 +80,7 @@ export function AdminShell({ user, badges, children }: { user: { nickname: strin
             <Menu />
           </button>
           <p className="flex items-center gap-2 text-[15px] font-semibold">
-            <BarChart3 size={18} className="text-brand-500" /> {NAV.find((n) => (n.href === "/admin" ? path === "/admin" : path.startsWith(n.href)))?.label}
+            <BarChart3 size={18} className="text-brand-500" /> {NAV.find((n) => isActive(n.href, path))?.label}
           </p>
           <div className="ml-auto flex items-center gap-3 text-sm">
             <span className="hidden text-muted sm:inline">

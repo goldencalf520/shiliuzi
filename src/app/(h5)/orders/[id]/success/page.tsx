@@ -19,7 +19,7 @@ export default async function PaySuccessPage({ params }: { params: Promise<{ id:
   const ticket = tickets.find((t) => t.status === "unused");
   return (
     <div className="pb-10">
-      <NavBar title="支付成功" backHref="/" />
+      <NavBar title="支付成功" backHref="/ticketing" />
       <div className="relative overflow-hidden bg-brand-gradient px-6 pt-6 pb-16 text-white [&>p]:max-w-[62%]">
         <p className="text-[30px] font-black italic">支付成功!</p>
         <p className="mt-1 text-sm opacity-90">{o.kind === "event" ? "感谢支持石榴籽杯 · 一起热爱运动 ♥" : "感谢支持石榴籽好物 ♥"}</p>
@@ -61,7 +61,7 @@ export default async function PaySuccessPage({ params }: { params: Promise<{ id:
             <Link href={`/orders/${o.id}`} className={cn(btnClass("outline", "lg"), "w-full")}>
               查看订单
             </Link>
-            <Link href="/" className="flex items-center justify-center gap-1 pt-1 text-[13px] text-muted">
+            <Link href="/ticketing" className="flex items-center justify-center gap-1 pt-1 text-[13px] text-muted">
               <Home size={14} /> 返回首页
             </Link>
           </div>

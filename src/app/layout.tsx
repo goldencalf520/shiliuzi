@@ -6,8 +6,8 @@ import "./globals.css";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: { default: "爱我石榴籽 · 赛事票证与运动社区", template: "%s · 爱我石榴籽" },
-  description: "石榴籽赛事报名、观赛购票、电子票核销、票根福利商城与运动社区平台。",
+  title: { default: "石榴籽 · 全国产业资源对接平台", template: "%s · 石榴籽" },
+  description: "石榴籽全国产业资源对接平台：按省份查产业、企业信息展示、供需发布与一键对接；票务平台提供赛事报名、观赛购票、电子票与运动社区。",
   icons: { icon: "/favicon.svg" },
 };
 
@@ -16,7 +16,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: "cover",
-  themeColor: "#fc2a74",
+  themeColor: "#1f63ff",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

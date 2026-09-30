@@ -541,6 +541,152 @@ export const auditLogs = pgTable("audit_logs", {
   createdAt: createdAt(),
 });
 
+/* ───────────────────────── 全国产业资源对接平台 ───────────────────────── */
+
+/** 产业链三段（上游 / 中游 / 下游） */
+export type ChainStage = { title: string; desc: string };
+export type CompanyCert = { name: string; kind: "license" | "hightech" | "iso" | "patent" | "other" };
+
+export const indProvinces = pgTable(
+  "ind_provinces",
+  {
+    id: serial("id").primaryKey(),
+    /** URL slug, e.g. guangdong */
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    /** 简称：粤 */
+    abbr: text("abbr").notNull(),
+    /** 列表索引字母（拼音首字母） */
+    letter: text("letter").notNull(),
+    slogan: text("slogan").notNull().default(""),
+    leadIndustry: text("lead_industry").notNull(),
+    /** 优势产业 */
+    industries: jsonb("industries").$type<string[]>().notNull().default([]),
+    parkCount: integer("park_count").notNull().default(0),
+    /** 重点企业数量（统计口径） */
+    companyStat: integer("company_stat").notNull().default(0),
+    govUrl: text("gov_url"),
+    hot: boolean("hot").notNull().default(false),
+    /** 城市剪影配色 0-359 */
+    hue: integer("hue").notNull().default(220),
+    sort: integer("sort").notNull().default(100),
+  },
+  (t) => [uniqueIndex("ind_provinces_code_idx").on(t.code)],
+);
+
+export const indCities = pgTable(
+  "ind_cities",
+  {
+    id: serial("id").primaryKey(),
+    provinceId: integer("province_id").notNull(),
+    name: text("name").notNull(),
+    /** 列表标签：电子信息 / AI / 芯片 */
+    industries: jsonb("industries").$type<string[]>().notNull().default([]),
+    leadIndustry: text("lead_industry").notNull(),
+    featureIndustry: text("feature_industry").notNull().default(""),
+    chainPosition: text("chain_position").notNull().default(""),
+    /** 产业规模：2.8 万亿 */
+    scale: text("scale").notNull().default(""),
+    parkCount: integer("park_count").notNull().default(0),
+    keyProducts: text("key_products").notNull().default(""),
+    chain: jsonb("chain").$type<{ up: ChainStage; mid: ChainStage; down: ChainStage }>(),
+    /** 核心企业数量（统计口径） */
+    coreStat: integer("core_stat").notNull().default(0),
+    hue: integer("hue").notNull().default(220),
+    sort: integer("sort").notNull().default(100),
+  },
+  (t) => [index("ind_cities_province_idx").on(t.provinceId)],
+);
+
+export const indCompanies = pgTable(
+  "ind_companies",
+  {
+    id: serial("id").primaryKey(),
+    name: text("name").notNull(),
+    /** 文字 Logo，如 HUAWEI */
+    logoText: text("logo_text").notNull(),
+    logoColor: text("logo_color").notNull().default("#1f63ff"),
+    logo: text("logo"),
+    provinceId: integer("province_id").notNull(),
+    cityId: integer("city_id"),
+    district: text("district"),
+    /** 行业类型（筛选口径） */
+    industry: text("industry").notNull(),
+    /** 主营：通信设备 / 智能终端 */
+    products: jsonb("products").$type<string[]>().notNull().default([]),
+    /** 高新企业 / 龙头企业 / 专精特新 / 规模以上 */
+    tags: jsonb("tags").$type<string[]>().notNull().default([]),
+    foundedYear: integer("founded_year"),
+    employees: integer("employees").notNull().default(0),
+    plantArea: text("plant_area"),
+    capacity: text("capacity"),
+    intro: text("intro").notNull().default(""),
+    certificates: jsonb("certificates").$type<CompanyCert[]>().notNull().default([]),
+    contactName: text("contact_name"),
+    contactPhone: text("contact_phone"),
+    website: text("website"),
+    /** 首页推荐 */
+    recommended: boolean("recommended").notNull().default(false),
+    /** 省级龙头（省份页代表企业） */
+    provinceLeader: boolean("province_leader").notNull().default(false),
+    /** listed | hidden */
+    status: text("status").notNull().default("listed"),
+    views: integer("views").notNull().default(0),
+    sort: integer("sort").notNull().default(100),
+    createdAt: createdAt(),
+  },
+  (t) => [index("ind_companies_province_idx").on(t.provinceId), index("ind_companies_city_idx").on(t.cityId)],
+);
+
+/** 收藏 / 浏览历史：targetType = company | city */
+export const indFavorites = pgTable(
+  "ind_favorites",
+  {
+    userId: integer("user_id").notNull(),
+    targetType: text("target_type").notNull(),
+    targetId: integer("target_id").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.targetType, t.targetId] })],
+);
+
+export const indViews = pgTable(
+  "ind_views",
+  {
+    userId: integer("user_id").notNull(),
+    targetType: text("target_type").notNull(),
+    targetId: integer("target_id").notNull(),
+    viewedAt: ts("viewed_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.targetType, t.targetId] })],
+);
+
+/** 供需发布 / 对接申请 / 数据纠错 */
+export const indDemands = pgTable(
+  "ind_demands",
+  {
+    id: serial("id").primaryKey(),
+    no: text("no").notNull(),
+    userId: integer("user_id").notNull(),
+    /** buy 采购方 | supply 产业方 | correction 数据纠错 */
+    kind: text("kind").notNull(),
+    description: text("description").notNull(),
+    provinceId: integer("province_id"),
+    cityId: integer("city_id"),
+    region: text("region"),
+    companyId: integer("company_id"),
+    companyName: text("company_name"),
+    contactName: text("contact_name").notNull(),
+    contactPhone: text("contact_phone").notNull(),
+    /** pending 待处理 | contacted 已对接 | closed 已关闭 */
+    status: text("status").notNull().default("pending"),
+    adminNote: text("admin_note"),
+    handledAt: ts("handled_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("ind_demands_user_idx").on(t.userId), uniqueIndex("ind_demands_no_idx").on(t.no)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Participant = typeof participants.$inferSelect;
 export type Organization = typeof organizations.$inferSelect;
@@ -559,3 +705,7 @@ export type Message = typeof messages.$inferSelect;
 export type Certificate = typeof certificates.$inferSelect;
 export type Banner = typeof banners.$inferSelect;
 export type Address = typeof addresses.$inferSelect;
+export type IndProvince = typeof indProvinces.$inferSelect;
+export type IndCity = typeof indCities.$inferSelect;
+export type IndCompany = typeof indCompanies.$inferSelect;
+export type IndDemand = typeof indDemands.$inferSelect;
