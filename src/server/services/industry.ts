@@ -1,27 +1,48 @@
 import "server-only";
-import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql, type SQL } from "drizzle-orm";
+import { unstable_cache, revalidateTag } from "next/cache";
+import { and, asc, desc, eq, getTableColumns, gte, ilike, inArray, lte, or, sql, type SQL } from "drizzle-orm";
 import { getDb, schema as s } from "../db";
 import { assert } from "../errors";
 import { newOrderNo } from "../ids";
-import { COMPANY_AGES, COMPANY_SCALES, DEMAND_DESC_MAX, INDUSTRIES, type DemandKind, type DemandStatus } from "@/shared/industry";
+import { notify } from "./messages";
+import { COMPANY_AGES, COMPANY_SCALES, DAILY_LIMITS, DEMAND_DESC_MAX, INDUSTRIES, type DemandKind, type DemandStatus } from "@/shared/industry";
+import type { CompanyCert, ChainStage } from "../db/schema";
 import type { SessionUser } from "../auth";
+import { maskPhone } from "@/shared/format";
 
 export type TargetType = "company" | "city";
 
+/*
+ * Reference data (provinces / cities / companies) changes only through the admin, so reads are
+ * cached and every admin write calls invalidateIndustry(). Cached values are JSON-serialised,
+ * which is why the public projections below leave out Date columns.
+ */
+const TAG = "industry";
+const cached = <A extends unknown[], R>(key: string, fn: (...args: A) => Promise<R>) => unstable_cache(fn, ["industry", key], { tags: [TAG], revalidate: 3600 });
+
+export function invalidateIndustry() {
+  revalidateTag(TAG, { expire: 0 });
+}
+
+/** ILIKE pattern that matches `q` literally (escapes % _ \) */
+const likeOf = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+
+const DAY = 86400000;
+
 /* ───────────────────────── 省份 / 市区 ───────────────────────── */
 
-export async function listProvinces() {
+export const listProvinces = cached("provinces", async () => {
   const db = await getDb();
   // Seed / insert order is pinyin order within a letter
   return db.select().from(s.indProvinces).orderBy(asc(s.indProvinces.letter), asc(s.indProvinces.id));
-}
+});
 
-export async function listHotProvinces(limit = 6) {
+export const listHotProvinces = cached("hot-provinces", async (limit: number = 6) => {
   const db = await getDb();
   return db.select().from(s.indProvinces).where(eq(s.indProvinces.hot, true)).orderBy(asc(s.indProvinces.sort)).limit(limit);
-}
+});
 
-export async function getProvince(code: string) {
+export const getProvince = cached("province", async (code: string) => {
   const db = await getDb();
   const [province] = await db.select().from(s.indProvinces).where(eq(s.indProvinces.code, code));
   if (!province) return null;
@@ -31,11 +52,16 @@ export async function getProvince(code: string) {
     db.$count(s.indCompanies, and(eq(s.indCompanies.provinceId, province.id), eq(s.indCompanies.status, "listed"))),
   ]);
   return { province, cities, leaders: leaders.rows, listed };
-}
+});
 
-export async function getCity(id: number, userId?: number) {
+const getCityBase = cached("city", async (id: number) => {
   const db = await getDb();
   const [row] = await db.select({ city: s.indCities, province: s.indProvinces }).from(s.indCities).innerJoin(s.indProvinces, eq(s.indProvinces.id, s.indCities.provinceId)).where(eq(s.indCities.id, id));
+  return row ?? null;
+});
+
+export async function getCity(id: number, userId?: number) {
+  const row = await getCityBase(id);
   if (!row) return null;
   const favorited = userId ? await isFavorite(userId, "city", id) : false;
   return { ...row, favorited };
@@ -57,8 +83,13 @@ export type CompanyFilter = {
   offset?: number;
 };
 
+/** Everything a visitor may see: no contact phone (revealed per request, rate limited) and no Date columns */
+const { contactPhone: _phone, createdAt: _created, ...publicCompany } = getTableColumns(s.indCompanies);
+void _phone;
+void _created;
+
 const companyCols = {
-  company: s.indCompanies,
+  company: publicCompany,
   provinceName: s.indProvinces.name,
   provinceCode: s.indProvinces.code,
   cityName: s.indCities.name,
@@ -69,7 +100,7 @@ function companyWhere(f: CompanyFilter): SQL | undefined {
   const conds: (SQL | undefined)[] = [eq(c.status, "listed")];
   if (f.provinceId) conds.push(eq(c.provinceId, f.provinceId));
   if (f.cityId) conds.push(eq(c.cityId, f.cityId));
-  if (f.industry) conds.push(or(eq(c.industry, f.industry), sql`${c.products}::text ilike ${`%${f.industry}%`}`));
+  if (f.industry) conds.push(or(eq(c.industry, f.industry), sql`${c.products}::text ilike ${likeOf(f.industry)}`));
   if (f.tag) conds.push(sql`${c.tags} @> ${JSON.stringify([f.tag])}::jsonb`);
   if (f.recommended) conds.push(eq(c.recommended, true));
   const scale = COMPANY_SCALES.find((x) => x.value === f.scale);
@@ -85,7 +116,7 @@ function companyWhere(f: CompanyFilter): SQL | undefined {
   }
   const q = f.q?.trim();
   if (q) {
-    const like = `%${q}%`;
+    const like = likeOf(q);
     conds.push(
       or(
         ilike(c.name, like),
@@ -100,7 +131,7 @@ function companyWhere(f: CompanyFilter): SQL | undefined {
   return and(...conds);
 }
 
-export async function listCompanies(f: CompanyFilter = {}) {
+export const listCompanies = cached("companies", async (f: CompanyFilter = {}) => {
   const db = await getDb();
   const where = companyWhere(f);
   const c = s.indCompanies;
@@ -124,37 +155,57 @@ export async function listCompanies(f: CompanyFilter = {}) {
       .where(where),
   ]);
   return { rows, total: n };
-}
+});
 export type CompanyRow = Awaited<ReturnType<typeof listCompanies>>["rows"][number];
 
-export async function getCompany(id: number, opts: { userId?: number; countView?: boolean } = {}) {
+const getCompanyBase = cached("company", async (id: number) => {
   const db = await getDb();
   const [row] = await db
-    .select(companyCols)
+    .select({ ...companyCols, phone: s.indCompanies.contactPhone })
     .from(s.indCompanies)
     .innerJoin(s.indProvinces, eq(s.indProvinces.id, s.indCompanies.provinceId))
     .leftJoin(s.indCities, eq(s.indCities.id, s.indCompanies.cityId))
     .where(eq(s.indCompanies.id, id));
   if (!row || row.company.status !== "listed") return null;
-  if (opts.countView) await db.update(s.indCompanies).set({ views: sql`${s.indCompanies.views} + 1` }).where(eq(s.indCompanies.id, id));
+  const { phone, ...rest } = row;
+  // Only the masked number is cached / rendered; the full one comes from companyPhone()
+  return { ...rest, phoneMasked: phone ? maskPhone(phone) : null };
+});
+
+export async function getCompany(id: number, opts: { userId?: number; countView?: boolean } = {}) {
+  const row = await getCompanyBase(id);
+  if (!row) return null;
+  if (opts.countView) {
+    const db = await getDb();
+    await db.update(s.indCompanies).set({ views: sql`${s.indCompanies.views} + 1` }).where(eq(s.indCompanies.id, id));
+  }
   const favorited = opts.userId ? await isFavorite(opts.userId, "company", id) : false;
   return { ...row, favorited };
 }
 
-/** 查看电话（需登录） */
-export async function companyPhone(id: number) {
+/** 查看电话（需登录；同一企业 24 小时内重复查看不计次，超过每日上限拒绝） */
+export async function companyPhone(userId: number, id: number) {
   const db = await getDb();
   const [co] = await db.select({ phone: s.indCompanies.contactPhone, name: s.indCompanies.contactName, status: s.indCompanies.status }).from(s.indCompanies).where(eq(s.indCompanies.id, id));
   assert(co && co.status === "listed", 404, "企业不存在");
   assert(co.phone, 404, "该企业暂未公开联系电话");
+  const since = new Date(Date.now() - DAY);
+  const recent = await db
+    .selectDistinct({ companyId: s.indPhoneViews.companyId })
+    .from(s.indPhoneViews)
+    .where(and(eq(s.indPhoneViews.userId, userId), gte(s.indPhoneViews.createdAt, since)));
+  if (!recent.some((r) => r.companyId === id)) {
+    assert(recent.length < DAILY_LIMITS.phoneViews, 429, `今日查看电话已达 ${DAILY_LIMITS.phoneViews} 次上限，请明天再试或使用「一键对接」`);
+    await db.insert(s.indPhoneViews).values({ userId, companyId: id });
+  }
   return { phone: co.phone, contactName: co.name };
 }
 
 /* ───────────────────────── 搜索 / 热门产业 ───────────────────────── */
 
-export async function searchAll(q: string) {
+export const searchAll = cached("search", async (q: string) => {
   const db = await getDb();
-  const like = `%${q.trim()}%`;
+  const like = likeOf(q.trim());
   const [provinces, cities] = q.trim()
     ? await Promise.all([
         db
@@ -174,10 +225,10 @@ export async function searchAll(q: string) {
     : [[], []];
   const industries = (await industryStats()).filter((i) => !q.trim() || i.name.includes(q.trim()) || i.desc.includes(q.trim()));
   return { provinces, cities, industries };
-}
+});
 
 /** 热门产业：各行业的入驻企业数与优势省份 */
-export async function industryStats() {
+export const industryStats = cached("sectors", async () => {
   const db = await getDb();
   const [counts, provinces] = await Promise.all([
     db
@@ -192,7 +243,7 @@ export async function industryStats() {
     companies: counts.find((c) => c.industry === i.name)?.n ?? 0,
     provinces: provinces.filter((p) => p.industries.slice(0, 3).includes(i.name)).map((p) => p.name),
   })).sort((a, b) => b.companies - a.companies || b.provinces.length - a.provinces.length);
-}
+});
 
 export async function platformStats() {
   const db = await getDb();
@@ -214,7 +265,10 @@ async function isFavorite(userId: number, type: TargetType, id: number) {
 
 async function assertTarget(type: TargetType, id: number) {
   const db = await getDb();
-  const n = type === "company" ? await db.$count(s.indCompanies, eq(s.indCompanies.id, id)) : await db.$count(s.indCities, eq(s.indCities.id, id));
+  const n =
+    type === "company"
+      ? await db.$count(s.indCompanies, and(eq(s.indCompanies.id, id), eq(s.indCompanies.status, "listed")))
+      : await db.$count(s.indCities, eq(s.indCities.id, id));
   assert(n > 0, 404, type === "company" ? "企业不存在" : "地区不存在");
 }
 
@@ -310,6 +364,8 @@ export type DemandInput = {
 
 export async function createDemand(user: SessionUser, input: DemandInput) {
   const db = await getDb();
+  const today = await db.$count(s.indDemands, and(eq(s.indDemands.userId, user.id), gte(s.indDemands.createdAt, new Date(Date.now() - DAY))));
+  assert(today < DAILY_LIMITS.demands, 429, `今日提交已达 ${DAILY_LIMITS.demands} 条上限，请明天再试`);
   const description = input.description.trim();
   assert(description.length >= 5, 400, "请至少填写 5 个字的描述");
   assert(description.length <= DEMAND_DESC_MAX, 400, `描述不能超过 ${DEMAND_DESC_MAX} 字`);
@@ -377,7 +433,7 @@ export async function adminDemands(f: { kind?: string; status?: string; q?: stri
   if (f.kind) conds.push(eq(d.kind, f.kind));
   if (f.status) conds.push(eq(d.status, f.status));
   if (f.q?.trim()) {
-    const like = `%${f.q.trim()}%`;
+    const like = likeOf(f.q.trim());
     conds.push(or(ilike(d.description, like), ilike(d.no, like), ilike(d.contactName, like), ilike(d.contactPhone, like), ilike(d.companyName, like)));
   }
   return db.select().from(d).where(and(...conds)).orderBy(desc(d.createdAt)).limit(200);
@@ -392,14 +448,20 @@ export async function handleDemand(adminId: number, id: number, status: DemandSt
     .returning();
   assert(row, 404, "记录不存在");
   await db.insert(s.auditLogs).values({ operatorId: adminId, action: `demand.${status}`, target: row.no, detail: note });
+  if (status !== "pending") {
+    const what = row.kind === "correction" ? "数据纠错" : "对接需求";
+    const title = status === "contacted" ? `您的${what}已处理` : `您的${what}已关闭`;
+    const content = `编号 ${row.no}${row.adminNote ? `：${row.adminNote}` : ""}`;
+    await notify(row.userId, "system", title, content, "/industry/me#my-demands");
+  }
   return row;
 }
 
 export async function adminCompanies(q?: string) {
   const db = await getDb();
-  const like = `%${q?.trim() ?? ""}%`;
+  const like = likeOf(q?.trim() ?? "");
   return db
-    .select(companyCols)
+    .select({ ...companyCols, company: s.indCompanies })
     .from(s.indCompanies)
     .innerJoin(s.indProvinces, eq(s.indProvinces.id, s.indCompanies.provinceId))
     .leftJoin(s.indCities, eq(s.indCities.id, s.indCompanies.cityId))
@@ -412,5 +474,133 @@ export async function updateCompanyFlags(adminId: number, id: number, patch: { r
   const [row] = await db.update(s.indCompanies).set(patch).where(eq(s.indCompanies.id, id)).returning();
   assert(row, 404, "企业不存在");
   await db.insert(s.auditLogs).values({ operatorId: adminId, action: "company.update", target: row.name, detail: JSON.stringify(patch) });
+  invalidateIndustry();
   return row;
+}
+
+/* ── 后台编辑：企业 / 省份 / 市区 ── */
+
+export async function adminGetCompany(id: number) {
+  const db = await getDb();
+  const [row] = await db.select().from(s.indCompanies).where(eq(s.indCompanies.id, id));
+  return row ?? null;
+}
+
+export type CompanyInput = {
+  name: string;
+  logoText: string;
+  logoColor: string;
+  logo?: string | null;
+  provinceId: number;
+  cityId?: number | null;
+  district?: string | null;
+  industry: string;
+  products: string[];
+  tags: string[];
+  foundedYear?: number | null;
+  employees: number;
+  plantArea?: string | null;
+  capacity?: string | null;
+  intro: string;
+  certificates: CompanyCert[];
+  contactName?: string | null;
+  contactPhone?: string | null;
+  website?: string | null;
+  recommended: boolean;
+  provinceLeader: boolean;
+  status: "listed" | "hidden";
+  sort: number;
+};
+
+async function assertRegion(provinceId: number, cityId?: number | null) {
+  const db = await getDb();
+  assert((await db.$count(s.indProvinces, eq(s.indProvinces.id, provinceId))) > 0, 400, "所属省份不存在");
+  if (cityId) assert((await db.$count(s.indCities, and(eq(s.indCities.id, cityId), eq(s.indCities.provinceId, provinceId)))) > 0, 400, "所属市区不属于该省份");
+}
+
+export async function saveCompany(adminId: number, id: number | null, input: CompanyInput) {
+  await assertRegion(input.provinceId, input.cityId);
+  const db = await getDb();
+  const values = { ...input, cityId: input.cityId || null, contactPhone: input.contactPhone?.trim() || null };
+  const [row] = id
+    ? await db.update(s.indCompanies).set(values).where(eq(s.indCompanies.id, id)).returning()
+    : await db.insert(s.indCompanies).values(values).returning();
+  assert(row, 404, "企业不存在");
+  await db.insert(s.auditLogs).values({ operatorId: adminId, action: id ? "company.edit" : "company.create", target: row.name });
+  invalidateIndustry();
+  return row;
+}
+
+export async function adminRegions() {
+  const db = await getDb();
+  const [provinces, cities, counts] = await Promise.all([
+    db.select().from(s.indProvinces).orderBy(asc(s.indProvinces.letter), asc(s.indProvinces.id)),
+    db.select().from(s.indCities).orderBy(asc(s.indCities.sort), asc(s.indCities.id)),
+    db.select({ cityId: s.indCompanies.cityId, n: sql<number>`count(*)::int` }).from(s.indCompanies).groupBy(s.indCompanies.cityId),
+  ]);
+  return provinces.map((p) => ({
+    ...p,
+    cities: cities.filter((c) => c.provinceId === p.id).map((c) => ({ ...c, companies: counts.find((x) => x.cityId === c.id)?.n ?? 0 })),
+  }));
+}
+
+export type ProvinceInput = {
+  slogan: string;
+  leadIndustry: string;
+  industries: string[];
+  parkCount: number;
+  companyStat: number;
+  govUrl?: string | null;
+  hot: boolean;
+  hue: number;
+  sort: number;
+};
+
+export async function saveProvince(adminId: number, id: number, input: ProvinceInput) {
+  const db = await getDb();
+  const [row] = await db.update(s.indProvinces).set(input).where(eq(s.indProvinces.id, id)).returning();
+  assert(row, 404, "省份不存在");
+  await db.insert(s.auditLogs).values({ operatorId: adminId, action: "province.edit", target: row.name });
+  invalidateIndustry();
+  return row;
+}
+
+export type CityInput = {
+  name: string;
+  industries: string[];
+  leadIndustry: string;
+  featureIndustry: string;
+  chainPosition: string;
+  scale: string;
+  parkCount: number;
+  keyProducts: string;
+  chain: { up: ChainStage; mid: ChainStage; down: ChainStage } | null;
+  coreStat: number;
+  hue: number;
+  sort: number;
+};
+
+export async function saveCity(adminId: number, id: number | null, provinceId: number, input: CityInput) {
+  const db = await getDb();
+  await assertRegion(provinceId);
+  const [row] = id
+    ? await db.update(s.indCities).set({ ...input, provinceId }).where(eq(s.indCities.id, id)).returning()
+    : await db.insert(s.indCities).values({ ...input, provinceId }).returning();
+  assert(row, 404, "市区不存在");
+  await db.insert(s.auditLogs).values({ operatorId: adminId, action: id ? "city.edit" : "city.create", target: row.name });
+  invalidateIndustry();
+  return row;
+}
+
+export async function deleteCity(adminId: number, id: number) {
+  const db = await getDb();
+  const inUse = await db.$count(s.indCompanies, eq(s.indCompanies.cityId, id));
+  assert(inUse === 0, 400, `该市区下还有 ${inUse} 家企业，请先调整企业的所属市区`);
+  const [row] = await db.delete(s.indCities).where(eq(s.indCities.id, id)).returning();
+  assert(row, 404, "市区不存在");
+  await db.delete(s.indFavorites).where(and(eq(s.indFavorites.targetType, "city"), eq(s.indFavorites.targetId, id)));
+  await db.delete(s.indViews).where(and(eq(s.indViews.targetType, "city"), eq(s.indViews.targetId, id)));
+  await db.insert(s.auditLogs).values({ operatorId: adminId, action: "city.delete", target: row.name });
+  invalidateIndustry();
+  return { ok: true };
 }

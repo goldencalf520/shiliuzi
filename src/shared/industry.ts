@@ -62,6 +62,9 @@ export type DemandStatus = keyof typeof DEMAND_STATUS;
 
 export const DEMAND_DESC_MAX = 100;
 
+/** 企业列表每页条数 */
+export const PAGE_SIZE = 20;
+
 /** 20万+ / 5000+ / 800 */
 export function fmtEmployees(n: number): string {
   if (n >= 10000) return `${Math.floor(n / 10000)}万+`;
@@ -86,3 +89,29 @@ export const PLATFORM_CONTACT = {
   icp: "",
   version: "V1.0.0",
 };
+
+/** 每个用户每 24 小时的上限（防刷 / 防爬取联系方式） */
+export const DAILY_LIMITS = { phoneViews: 30, demands: 10 };
+
+/** 票务平台（原石榴籽赛事票务）的页面前缀，其余页面属于产业对接平台 */
+const TICKETING_PREFIXES = [
+  "/ticketing",
+  "/events",
+  "/community",
+  "/mall",
+  "/me",
+  "/tickets",
+  "/orders",
+  "/cart",
+  "/checkout",
+  "/messages",
+  "/join",
+  "/certificates",
+  "/merchant",
+  "/organizer",
+];
+
+export function isTicketingPath(path: string): boolean {
+  const p = path.split("?")[0];
+  return TICKETING_PREFIXES.some((x) => p === x || p.startsWith(`${x}/`));
+}

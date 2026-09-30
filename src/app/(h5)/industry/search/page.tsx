@@ -2,12 +2,12 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { listCompanies, listProvinces, searchAll } from "@/server/services/industry";
 import { Tabs } from "@/components/client";
-import { FilterBar, SearchHeader, SearchSuggest } from "@/components/industry/client";
-import { CompanyCard, SectionTitle } from "@/components/industry/cards";
+import { CompanyList, FilterBar, SearchHeader, SearchSuggest } from "@/components/industry/client";
+import { SectionTitle } from "@/components/industry/cards";
 import { ageGroup, industryFilter, scaleGroup, tagFilter } from "@/components/industry/filters";
 import { ProvinceMark, Skyline } from "@/components/industry/visuals";
 import { Empty } from "@/components/ui";
-import { fmtStat } from "@/shared/industry";
+import { PAGE_SIZE, fmtStat } from "@/shared/industry";
 
 export const metadata = { title: "搜索" };
 
@@ -25,11 +25,12 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const q = sp.q?.trim() ?? "";
   const tab = TABS.some((t) => t.value === sp.tab) ? sp.tab! : "all";
   const provinceId = Number(sp.province) || undefined;
+  const companyFilter = { q, provinceId, industry: sp.industry, tag: sp.tag, scale: sp.scale, age: sp.age };
   const [provinces, regions, companies] = await Promise.all([
     listProvinces(),
     searchAll(q),
     tab === "all" || tab === "company"
-      ? listCompanies({ q, provinceId, industry: sp.industry, tag: sp.tag, scale: sp.scale, age: sp.age, limit: 50 })
+      ? listCompanies({ ...companyFilter, limit: PAGE_SIZE })
       : Promise.resolve({ rows: [], total: 0 }),
   ]);
   const href = (t: string) => {
@@ -105,11 +106,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         企业 <span className="text-[13px] font-normal text-muted">（{companies.total}）</span>
       </h2>
       {companies.rows.length ? (
-        <div className="space-y-2.5">
-          {companies.rows.map((row) => (
-            <CompanyCard key={row.company.id} row={row} variant="search" />
-          ))}
-        </div>
+        <CompanyList initial={companies.rows} total={companies.total} query={companyFilter} variant="search" />
       ) : (
         <Empty title="没有找到相关企业" desc="换个关键词或筛选条件试试" className="rounded-2xl bg-white py-8" />
       )}

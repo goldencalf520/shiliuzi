@@ -5,7 +5,6 @@ import { NavBar } from "@/components/client";
 import { CertGallery, CompanyActionBar, ExpandText, FavoriteStar, PhoneCell } from "@/components/industry/client";
 import { CertThumb, CompanyLogo, CompanyTags } from "@/components/industry/visuals";
 import { fmtEmployees } from "@/shared/industry";
-import { maskPhone } from "@/shared/format";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const d = await getCompany(Number((await params).id));
@@ -74,7 +73,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
             <span className="text-[15px]">{c.contactName}</span>
           </div>
         )}
-        {c.contactPhone && <PhoneCell companyId={c.id} masked={maskPhone(c.contactPhone)} />}
+        {d.phoneMasked && <PhoneCell companyId={c.id} masked={d.phoneMasked} />}
         {c.website && (
           <div className="flex items-center gap-3 py-2.5">
             <span className="w-20 shrink-0 text-[14px] text-gray-600">企业官网</span>
@@ -85,7 +84,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
         )}
       </section>
 
-      <CompanyActionBar companyId={c.id} favorited={d.favorited} hasPhone={!!c.contactPhone} />
+      <CompanyActionBar companyId={c.id} favorited={d.favorited} hasPhone={!!d.phoneMasked} />
     </div>
   );
 }

@@ -7,15 +7,15 @@ import { api } from "@/lib/api";
 import { Button, Field, Segmented, Sheet, Switch, TextInput, confirmDialog, toast, useAction } from "./client";
 import { cn } from "./ui";
 
-export function LogoutButton({ children }: { children: ReactNode }) {
+export function LogoutButton({ children, to = "/ticketing", className }: { children: ReactNode; to?: string; className?: string }) {
   const router = useRouter();
   return (
     <button
-      className="flex w-full items-center gap-3 py-3.5 text-[14px]"
+      className={className ?? "flex w-full items-center gap-3 py-3.5 text-[14px]"}
       onClick={async () => {
         if (!(await confirmDialog("确定退出登录吗？"))) return;
         await api("/auth/logout", { body: {} });
-        router.replace("/ticketing");
+        router.replace(to);
         router.refresh();
       }}
     >

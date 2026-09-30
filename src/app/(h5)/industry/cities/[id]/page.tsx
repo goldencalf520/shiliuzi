@@ -3,11 +3,11 @@ import { notFound } from "next/navigation";
 import { ArrowRight, ChevronRight } from "lucide-react";
 import { getCurrentUser } from "@/server/auth";
 import { getCity, listCompanies, recordView } from "@/server/services/industry";
-import { BackButton, FavoriteStar, FilterBar } from "@/components/industry/client";
-import { CompanyCard } from "@/components/industry/cards";
+import { BackButton, CompanyList, FavoriteStar, FilterBar } from "@/components/industry/client";
 import { ageGroup, industryFilter, scaleFilter, tagFilter } from "@/components/industry/filters";
 import { Skyline } from "@/components/industry/visuals";
 import { Empty, cn } from "@/components/ui";
+import { PAGE_SIZE } from "@/shared/industry";
 
 type SP = { industry?: string; tag?: string; scale?: string; age?: string };
 
@@ -24,7 +24,8 @@ export default async function CityPage({ params, searchParams }: { params: Promi
   if (!d) notFound();
   const { city, province } = d;
   if (user) await recordView(user.id, "city", id);
-  const companies = await listCompanies({ cityId: id, industry: sp.industry, tag: sp.tag, scale: sp.scale, age: sp.age, limit: 50 });
+  const filter = { cityId: id, industry: sp.industry, tag: sp.tag, scale: sp.scale, age: sp.age };
+  const companies = await listCompanies({ ...filter, limit: PAGE_SIZE });
 
   const info = [
     ["主导产业", city.leadIndustry],
@@ -90,14 +91,10 @@ export default async function CityPage({ params, searchParams }: { params: Promi
 
         <section>
           <h2 className="mb-2.5 px-1 text-[16px] font-bold">
-            企业列表 <span className="text-[13px] font-normal text-muted">（共 {companies.total} 家）</span>
+            企业列表 <span className="text-[13px] font-normal text-muted">（平台入驻 {companies.total} 家）</span>
           </h2>
           {companies.rows.length ? (
-            <div className="space-y-2.5">
-              {companies.rows.map((row) => (
-                <CompanyCard key={row.company.id} row={row} variant="detail" />
-              ))}
-            </div>
+            <CompanyList initial={companies.rows} total={companies.total} query={filter} variant="detail" />
           ) : (
             <Empty title="暂无符合条件的企业" desc="换个筛选条件试试" className="rounded-2xl bg-white py-8" />
           )}

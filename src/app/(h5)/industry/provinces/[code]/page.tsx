@@ -101,8 +101,10 @@ export default async function ProvincePage({ params, searchParams }: { params: P
           {cities.length === 0 && <p className="py-6 text-center text-sm text-muted">暂无重点市区数据</p>}
         </section>
 
+        <p className="-mt-1 px-1 text-[11px] text-gray-400">园区数量、重点企业为统计口径，仅供参考；下方为已入驻平台的企业。</p>
+
         <section>
-          <SectionTitle title="代表企业（省级龙头）" more="更多" href={`/industry/search?tab=company&province=${p.id}`} className="px-1" />
+          <SectionTitle title="代表企业（省级龙头）" sub={`· 平台入驻 ${d.listed} 家`} more="更多" href={`/industry/search?tab=company&province=${p.id}`} className="px-1" />
           {leaders.length ? (
             <div className="space-y-2.5">
               {leaders.map((row) => (

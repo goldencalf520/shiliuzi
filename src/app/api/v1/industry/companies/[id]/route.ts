@@ -8,6 +8,5 @@ export const GET = route(async (_req, ctx) => {
   const d = await getCompany(id, { userId: user?.id, countView: true });
   if (!d) throw new ApiError(404, "企业不存在");
   if (user) await recordView(user.id, "company", id);
-  const { contactPhone, ...company } = d.company;
-  return { ...d, company: { ...company, hasPhone: !!contactPhone } };
+  return d;
 });

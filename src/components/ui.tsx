@@ -233,7 +233,7 @@ export function LinkButton({
   );
 }
 
-export function btnClass(variant: "primary" | "outline" | "ghost" | "white" | "blue" | "green" | "danger" = "primary", size: "xs" | "sm" | "md" | "lg" = "md") {
+export function btnClass(variant: "primary" | "outline" | "ghost" | "white" | "blue" | "green" | "danger" | "ind" = "primary", size: "xs" | "sm" | "md" | "lg" = "md") {
   return cn(
     "inline-flex items-center justify-center gap-1.5 rounded-full font-medium transition active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100",
     size === "xs" && "h-7 px-3 text-xs",
@@ -247,5 +247,6 @@ export function btnClass(variant: "primary" | "outline" | "ghost" | "white" | "b
     variant === "blue" && "bg-sky-gradient text-white shadow-[0_8px_20px_rgba(6,132,246,0.25)]",
     variant === "green" && "border border-emerald-500 bg-white text-emerald-600",
     variant === "danger" && "border border-red-400 bg-white text-red-500",
+    variant === "ind" && "bg-ind-gradient text-white shadow-[0_8px_20px_rgba(31,99,255,0.28)]",
   );
 }

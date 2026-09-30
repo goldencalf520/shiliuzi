@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ChevronRight, CircleHelp, FilePlus2, History, Star, Ticket } from "lucide-react";
-import { and, eq } from "drizzle-orm";
+import { ChevronRight, CircleHelp, FilePlus2, History, LogOut, Star, Ticket } from "lucide-react";
+import { LogoutButton } from "@/components/me-client";
+import { eq } from "drizzle-orm";
 import { getCurrentUser } from "@/server/auth";
 import { getDb, schema as s } from "@/server/db";
 import { listMyDemands } from "@/server/services/industry";
@@ -17,7 +18,7 @@ export default async function IndustryMePage() {
   const user = await getCurrentUser();
   const db = await getDb();
   const [demands, favCount, viewCount] = user
-    ? await Promise.all([listMyDemands(user.id), db.$count(s.indFavorites, eq(s.indFavorites.userId, user.id)), db.$count(s.indViews, and(eq(s.indViews.userId, user.id)))])
+    ? await Promise.all([listMyDemands(user.id), db.$count(s.indFavorites, eq(s.indFavorites.userId, user.id)), db.$count(s.indViews, eq(s.indViews.userId, user.id))])
     : [[], 0, 0];
   const published = demands.filter((d) => d.kind !== "correction");
 
@@ -74,6 +75,12 @@ export default async function IndustryMePage() {
               <ChevronRight size={16} className="text-gray-300" />
             </Link>
           ))}
+          {user && (
+            <LogoutButton to="/" className="flex w-full items-center gap-3 border-t border-line py-3.5 text-left text-[15px] text-red-500">
+              <LogOut size={20} />
+              退出登录
+            </LogoutButton>
+          )}
         </nav>
 
         {user && (

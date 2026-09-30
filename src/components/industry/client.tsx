@@ -7,8 +7,10 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight, Phone, Search, Star, Tra
 import { api } from "@/lib/api";
 import { Button, Sheet, confirmDialog, goBack, toast, useAction } from "../client";
 import { cn } from "../ui";
-import { DEMAND_DESC_MAX } from "@/shared/industry";
+import { DEMAND_DESC_MAX, PAGE_SIZE } from "@/shared/industry";
 import { ProvinceMark } from "./visuals";
+import { CompanyCard } from "./cards";
+import type { CompanyRow } from "@/server/services/industry";
 
 export function BackButton({ fallback }: { fallback: string }) {
   const router = useRouter();
@@ -114,6 +116,60 @@ export function FilterBar({ items, className }: { items: FilterItem[]; className
           </div>
         ))}
       </Sheet>
+    </>
+  );
+}
+
+/* ───────────────────────── 企业列表（分页加载） ───────────────────────── */
+
+/** First page is server-rendered; "加载更多" fetches the next pages from /api/v1/industry/companies */
+export function CompanyList({
+  initial,
+  total,
+  query,
+  variant,
+}: {
+  initial: CompanyRow[];
+  total: number;
+  query: Record<string, string | number | undefined>;
+  variant: "detail" | "search";
+}) {
+  const [rows, setRows] = useState(initial);
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const key = JSON.stringify(query);
+  // Filters changed → the server sent a new first page
+  useEffect(() => {
+    setRows(initial);
+    setPage(1);
+  }, [key, initial]);
+  const more = async () => {
+    setLoading(true);
+    try {
+      const qs = new URLSearchParams(Object.entries({ ...query, page: page + 1, size: PAGE_SIZE }).filter(([, v]) => v != null && String(v) !== "").map(([k, v]) => [k, String(v)]));
+      const r = await api<{ rows: CompanyRow[] }>(`/industry/companies?${qs}`);
+      setRows((old) => [...old, ...r.rows.filter((x) => !old.some((o) => o.company.id === x.company.id))]);
+      setPage(page + 1);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "加载失败", "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+  return (
+    <>
+      <div className="space-y-2.5">
+        {rows.map((row) => (
+          <CompanyCard key={row.company.id} row={row} variant={variant} />
+        ))}
+      </div>
+      {rows.length < total ? (
+        <button type="button" disabled={loading} onClick={more} className="mt-3 flex h-10 w-full items-center justify-center rounded-xl bg-white text-[14px] text-ind-600 shadow-card disabled:opacity-60">
+          {loading ? "加载中…" : `加载更多（还有 ${total - rows.length} 家）`}
+        </button>
+      ) : (
+        total > PAGE_SIZE && <p className="py-4 text-center text-xs text-muted">已显示全部 {total} 家</p>
+      )}
     </>
   );
 }

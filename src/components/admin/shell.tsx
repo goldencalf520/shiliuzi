@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { BarChart3, Building2, ClipboardList, ExternalLink, Factory, Handshake, LayoutDashboard, LogOut, Menu, MessageSquareWarning, ScanLine, Settings2, Trophy, Users, X } from "lucide-react";
+import { BarChart3, Building2, ClipboardList, ExternalLink, Factory, Handshake, MapPinned, LayoutDashboard, LogOut, Menu, MessageSquareWarning, ScanLine, Settings2, Trophy, Users, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { Mascot } from "../mascot";
 import { cn } from "../ui";
@@ -19,6 +19,7 @@ const NAV = [
   { href: "/admin/ops", label: "运营配置", icon: Settings2 },
   { href: "/admin/industry", label: "产业对接需求", icon: Handshake, badge: "demands" },
   { href: "/admin/industry/companies", label: "产业企业库", icon: Factory },
+  { href: "/admin/industry/regions", label: "产业地区", icon: MapPinned },
 ] as const;
 
 const isActive = (href: string, path: string) =>

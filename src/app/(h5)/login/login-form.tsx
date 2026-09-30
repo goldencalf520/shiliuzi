@@ -14,7 +14,14 @@ const DEMO = [
   { phone: "13800000000", label: "平台管理员", desc: "PC 后台 · 审核运营", color: "bg-violet-50 text-violet-700" },
 ];
 
-export function LoginForm() {
+const INDUSTRY_DEMO = [
+  { phone: "13900005678", label: "普通用户", desc: "已有收藏、浏览与对接记录", color: "bg-ind-50 text-ind-600" },
+  { phone: "13800000000", label: "平台管理员", desc: "PC 后台 · 处理对接需求", color: "bg-violet-50 text-violet-700" },
+];
+
+export function LoginForm({ tone = "ticketing" }: { tone?: "ticketing" | "industry" }) {
+  const ind = tone === "industry";
+  const demos = ind ? INDUSTRY_DEMO : DEMO;
   const router = useRouter();
   const sp = useSearchParams();
   const next = sp.get("next") || "/";
@@ -65,19 +72,20 @@ export function LoginForm() {
         </div>
         <div className="flex h-12 items-center gap-2 rounded-xl bg-gray-50 px-3">
           <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" placeholder="请输入验证码" className="min-w-0 flex-1 bg-transparent text-[15px]" />
-          <button disabled={phone.length !== 11 || cool > 0} onClick={sendCode} className="shrink-0 text-[14px] text-brand-500 disabled:text-gray-400">
+          <button disabled={phone.length !== 11 || cool > 0} onClick={sendCode} className={cn("shrink-0 text-[14px] disabled:text-gray-400", ind ? "text-ind-500" : "text-brand-500")}>
             {cool > 0 ? `${cool}s 后重发` : "获取验证码"}
           </button>
         </div>
         <label className="flex items-start gap-2 text-xs text-muted">
-          <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 accent-brand-500" />
+          <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className={cn("mt-0.5", ind ? "accent-ind-500" : "accent-brand-500")} />
           <span>
-            我已阅读并同意 <span className="text-brand-500">《用户服务协议》</span>
-            <span className="text-brand-500">《隐私政策》</span>，未注册手机号将自动注册
+            我已阅读并同意 <span className={ind ? "text-ind-500" : "text-brand-500"}>《用户服务协议》</span>
+            <span className={ind ? "text-ind-500" : "text-brand-500"}>《隐私政策》</span>，未注册手机号将自动注册
           </span>
         </label>
         <Button
           size="lg"
+          variant={ind ? "ind" : "primary"}
           className="w-full"
           loading={loading === "form"}
           disabled={phone.length !== 11 || code.length < 4}
@@ -90,7 +98,7 @@ export function LoginForm() {
       <div className="mt-6">
         <p className="mb-2.5 text-center text-xs text-muted">—— 演示账号一键体验（验证码 000000）——</p>
         <div className="grid grid-cols-2 gap-2.5">
-          {DEMO.map((d) => (
+          {demos.map((d) => (
             <button key={d.phone} onClick={() => login(d.phone, "000000", d.phone)} className="flex items-center gap-2 rounded-2xl bg-white p-3 text-left shadow-card active:scale-[0.98]">
               <span className="min-w-0 flex-1">
                 <span className={cn("inline-block rounded-lg px-2 py-0.5 text-[12px] font-bold", d.color)}>{d.label}</span>

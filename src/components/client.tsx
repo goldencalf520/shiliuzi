@@ -1,11 +1,12 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { CheckCircle2, ChevronLeft, CircleAlert, Home, ImagePlus, Loader2, Minus, MoreHorizontal, Plus, X } from "lucide-react";
 import { cn, btnClass } from "./ui";
+import { isTicketingPath } from "@/shared/industry";
 import { api, uploadImage } from "@/lib/api";
 
 /* ───────────────────────── Toast ───────────────────────── */
@@ -137,6 +138,30 @@ export function ApiButton({
   );
 }
 
+/* ───────────────────────── Shell ───────────────────────── */
+
+/** Which platform a page belongs to; /login follows the page it will return to */
+export function useSection(): "ticketing" | "industry" {
+  const path = usePathname();
+  const sp = useSearchParams();
+  const target = path === "/login" ? sp.get("next") || "/" : path;
+  return isTicketingPath(target) ? "ticketing" : "industry";
+}
+
+export function ShellFrame({ children }: { children: ReactNode }) {
+  const ticketing = useSection() === "ticketing";
+  return (
+    <div
+      className={cn(
+        "min-h-dvh",
+        ticketing ? "bg-[#ecebef] sm:bg-[radial-gradient(circle_at_20%_10%,#ffe1ea_0,#ecebef_45%)]" : "bg-[#eceff4] sm:bg-[radial-gradient(circle_at_20%_10%,#d6e4ff_0,#eceff4_45%)]",
+      )}
+    >
+      <div className="relative mx-auto min-h-dvh w-full max-w-[480px] bg-page sm:shadow-[0_0_40px_rgba(0,0,0,0.08)]">{children}</div>
+    </div>
+  );
+}
+
 /* ───────────────────────── Nav bar ───────────────────────── */
 
 export function NavBar({
@@ -148,7 +173,7 @@ export function NavBar({
   className,
   capsule = true,
   backHref,
-  fallbackHref = "/",
+  fallbackHref,
 }: {
   title?: ReactNode;
   back?: boolean;
@@ -159,10 +184,11 @@ export function NavBar({
   capsule?: boolean;
   /** Always navigate here instead of going back (e.g. leaving a payment result page) */
   backHref?: string;
-  /** Go back through history, or here when there is no in-app history (page opened directly) */
+  /** Go back through history, or here when there is no in-app history (defaults to the section's home) */
   fallbackHref?: string;
 }) {
   const router = useRouter();
+  const section = useSection();
   const dark = tone === "brand" || tone === "blue";
   return (
     <header
@@ -179,7 +205,7 @@ export function NavBar({
         {back && (
           <button
             aria-label="返回"
-            onClick={() => (backHref ? router.push(backHref) : goBack(router, fallbackHref))}
+            onClick={() => (backHref ? router.push(backHref) : goBack(router, fallbackHref ?? (section === "ticketing" ? "/ticketing" : "/")))}
             className={cn("flex h-8 w-8 items-center justify-center rounded-full", tone === "transparent" && "bg-black/25 text-white")}
           >
             <ChevronLeft size={24} />

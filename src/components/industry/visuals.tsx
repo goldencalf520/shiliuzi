@@ -2,92 +2,13 @@
 import { Award, BadgeCheck, FileCheck2, ScrollText, ShieldCheck } from "lucide-react";
 import type { CompanyCert } from "@/server/db/schema";
 import { TAG_TONE } from "@/shared/industry";
+import { skylineUrl } from "@/shared/skyline";
 import { Badge, cn } from "../ui";
 
-function hashOf(str: string) {
-  let h = 2166136261;
-  for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  return h >>> 0;
-}
-
-function rng(seed: number) {
-  let a = seed || 1;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** 程序生成的城市夜景剪影（按名称稳定生成，替代城市实景图） */
+/** 城市夜景剪影（缓存的 SVG 图片，见 /img/skyline） */
 export function Skyline({ seed, hue = 220, className, water = true }: { seed: string; hue?: number; className?: string; water?: boolean }) {
-  const h = hashOf(seed);
-  const r = rng(h);
-  const id = `sk${h.toString(36)}`;
-  const W = 400;
-  const H = 220;
-  const ground = water ? 176 : H;
-  const back: { x: number; w: number; h: number }[] = [];
-  const front: { x: number; w: number; h: number; spire?: boolean }[] = [];
-  for (let x = -10; x < W; ) {
-    const w = 16 + r() * 26;
-    back.push({ x, w, h: 40 + r() * 70 });
-    x += w + r() * 4;
-  }
-  for (let x = -6; x < W; ) {
-    const w = 14 + r() * 30;
-    const tall = r() > 0.82;
-    front.push({ x, w, h: tall ? 110 + r() * 50 : 30 + r() * 70, spire: tall && r() > 0.4 });
-    x += w + 2 + r() * 6;
-  }
-  const windows: { x: number; y: number; o: number }[] = [];
-  for (const b of front) {
-    for (let wy = ground - b.h + 8; wy < ground - 6; wy += 7) {
-      for (let wx = b.x + 3; wx < b.x + b.w - 4; wx += 5) {
-        if (r() > 0.62) windows.push({ x: wx, y: wy, o: 0.35 + r() * 0.6 });
-      }
-    }
-  }
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice" className={cn("block", className)} aria-hidden>
-      <defs>
-        <linearGradient id={`${id}s`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={`hsl(${hue} 70% 18%)`} />
-          <stop offset="0.55" stopColor={`hsl(${hue + 15} 65% 38%)`} />
-          <stop offset="0.85" stopColor={`hsl(${(hue + 150) % 360} 70% 70%)`} />
-          <stop offset="1" stopColor="hsl(32 95% 72%)" />
-        </linearGradient>
-        <linearGradient id={`${id}w`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={`hsl(${hue} 60% 30%)`} />
-          <stop offset="1" stopColor={`hsl(${hue} 70% 12%)`} />
-        </linearGradient>
-      </defs>
-      <rect width={W} height={H} fill={`url(#${id}s)`} />
-      <circle cx={60 + r() * 280} cy={30 + r() * 30} r={1.2} fill="#fff" opacity={0.7} />
-      <circle cx={40 + r() * 320} cy={20 + r() * 40} r={0.9} fill="#fff" opacity={0.6} />
-      {back.map((b, i) => (
-        <rect key={`b${i}`} x={b.x} y={ground - b.h} width={b.w} height={b.h} fill={`hsl(${hue} 45% 32%)`} opacity={0.75} />
-      ))}
-      {front.map((b, i) => (
-        <g key={`f${i}`}>
-          <rect x={b.x} y={ground - b.h} width={b.w} height={b.h} fill={`hsl(${hue} 55% 14%)`} />
-          {b.spire && <polygon points={`${b.x + b.w / 2 - 2},${ground - b.h} ${b.x + b.w / 2},${ground - b.h - 26} ${b.x + b.w / 2 + 2},${ground - b.h}`} fill={`hsl(${hue} 55% 14%)`} />}
-        </g>
-      ))}
-      {windows.map((w, i) => (
-        <rect key={`w${i}`} x={w.x} y={w.y} width={2.2} height={3} fill="hsl(45 100% 75%)" opacity={w.o} />
-      ))}
-      {water && (
-        <>
-          <rect x={0} y={ground} width={W} height={H - ground} fill={`url(#${id}w)`} />
-          {Array.from({ length: 14 }, (_, i) => (
-            <rect key={`r${i}`} x={r() * W} y={ground + 4 + r() * (H - ground - 8)} width={10 + r() * 40} height={1.2} fill="hsl(45 100% 80%)" opacity={0.25 + r() * 0.35} />
-          ))}
-        </>
-      )}
-    </svg>
-  );
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={skylineUrl(seed, hue, water)} alt="" aria-hidden loading="lazy" decoding="async" className={cn("block object-cover object-bottom", className)} />;
 }
 
 /** 企业文字 Logo（未上传 Logo 图片时使用） */

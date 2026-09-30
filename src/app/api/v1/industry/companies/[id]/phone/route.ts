@@ -4,6 +4,6 @@ import { companyPhone } from "@/server/services/industry";
 
 /** 查看电话：登录后返回完整号码 */
 export const GET = route(async (_req, ctx) => {
-  await requireUser();
-  return companyPhone(await idParam(ctx));
+  const user = await requireUser();
+  return companyPhone(user.id, await idParam(ctx));
 });

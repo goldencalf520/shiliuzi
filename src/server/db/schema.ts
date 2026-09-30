@@ -661,6 +661,18 @@ export const indViews = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.targetType, t.targetId] })],
 );
 
+/** 查看企业电话记录（用于限流与审计） */
+export const indPhoneViews = pgTable(
+  "ind_phone_views",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id").notNull(),
+    companyId: integer("company_id").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("ind_phone_views_user_idx").on(t.userId, t.createdAt)],
+);
+
 /** 供需发布 / 对接申请 / 数据纠错 */
 export const indDemands = pgTable(
   "ind_demands",
