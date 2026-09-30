@@ -54,7 +54,6 @@ export default defineAppConfig({
       { pagePath: "pages/me/index", text: "我的", iconPath: "assets/tab/me.png", selectedIconPath: "assets/tab/me-on.png" },
     ],
   },
-  requiredPrivateInfos: ["chooseLocation", "getLocation"],
-  permission: { "scope.userLocation": { desc: "用于定位赛事场馆与附近赛事" } },
+  requiredPrivateInfos: ["chooseLocation", "chooseAddress"],
   lazyCodeLoading: "requiredComponents",
 });

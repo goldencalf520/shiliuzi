@@ -56,6 +56,8 @@ npm run build
 
 ## 部署到 Vercel
 
+> 面向国内用户正式上线（腾讯云服务器、域名、ICP 备案、HTTPS）请看 [docs/deploy-website.md](docs/deploy-website.md)；小程序上线见 [docs/deploy-miniprogram.md](docs/deploy-miniprogram.md)。以下 Vercel 部署适合演示。
+
 1. 将仓库推送到 GitHub，在 Vercel 中 **Import Project**（框架自动识别为 Next.js，无需额外配置）。
 2. 在项目的 **Storage / Marketplace** 中添加 **Neon Postgres**（或任意 Postgres），会自动注入 `DATABASE_URL`。
 3. 在 **Environment Variables** 中添加：
@@ -84,7 +86,7 @@ src/
   lib/api.ts              浏览器端 API 客户端
 drizzle/                  迁移 SQL
 scripts/db-setup.ts       迁移 + 演示数据
-docs/                     API 与小程序规划文档
+docs/                     API、小程序说明、网站/小程序上线部署手册
 ```
 
 ## 核心业务规则

@@ -36,6 +36,8 @@
 
 ## 上线清单
 
+> 完整步骤（注册、认证、小程序备案、微信支付、构建上传、审核发布）见 [deploy-miniprogram.md](deploy-miniprogram.md)。
+
 1. 小程序后台配置服务器域名（request / uploadFile / downloadFile）为网站域名。
 2. 网站环境变量配置 `WX_APPID`、`WX_SECRET`、`WXPAY_*`、`APP_URL`。
 3. 微信支付商户平台：开通 JSAPI 支付，关联小程序 AppID，下载商户 API 证书，获取「微信支付公钥」及其 ID，设置 APIv3 密钥。
