@@ -181,8 +181,8 @@ export default function Confirm() {
       </Card>
 
       <BottomBar className="flex items-center gap-3">
-        <View className="flex-1">
-          <View className="text-[12px] text-muted">应付金额{discount > 0 && <Text className="ml-1 text-brand-400">已优惠 ¥{yuan(discount)}</Text>}</View>
+        <View className="min-w-0 flex-1">
+          <View className="text-[12px] whitespace-nowrap text-muted">应付金额{discount > 0 && <Text className="ml-1 text-brand-400">已优惠 ¥{yuan(discount)}</Text>}</View>
           <Price cents={amount - discount} size="lg" />
         </View>
         <Button size="lg" className="w-40" loading={submitting} disabled={!!blockedMsg} onClick={submit}>

@@ -46,13 +46,19 @@ export function usePageData<T>(loader: () => Promise<T>, opts: { reloadOnShow?: 
   return { data, error, loading, reload, setData };
 }
 
-/** Typed router params */
+/**
+ * Typed router params, captured once per page instance. (In the H5 router a page lower in the stack can
+ * otherwise observe the params of whatever page is currently on top when it re-renders.)
+ */
 export function useParams() {
   const r = useRouter();
-  const p = (r.params ?? {}) as Record<string, string | undefined>;
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(p)) if (v !== undefined && k !== "$taroTimestamp") out[k] = decodeURIComponent(v);
-  return out;
+  const [params] = useState(() => {
+    const p = (r.params ?? {}) as Record<string, string | undefined>;
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(p)) if (v !== undefined && k !== "$taroTimestamp") out[k] = decodeURIComponent(v);
+    return out;
+  });
+  return params;
 }
 
 /** 1s ticking clock (for countdowns) */

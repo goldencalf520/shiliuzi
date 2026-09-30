@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "web", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 }
+    { "name": "web", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 },
+    { "name": "miniapp-h5", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "miniapp", "run", "dev:h5"], "port": 10086 }
   ]
 }

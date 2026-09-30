@@ -7,3 +7,10 @@ page {
   color: #1f1f24;
   font-family: "PingFang SC", -apple-system, "Helvetica Neue", sans-serif;
 }
+
+/* Preflight is off (mini programs have no universal reset): keep the web app's border-box sizing */
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}

@@ -69,7 +69,7 @@ export default function Join() {
             ["结算账户", org.bank ? `${org.bank.bank} ${org.bank.account}` : "—"],
             ["联系人", `${org.contactName} ${org.contactPhone.slice(0, 3)}****${org.contactPhone.slice(-4)}`],
           ].map(([k, v]) => (
-            <View key={k} className="flex justify-between gap-4 py-1">
+            <View key={k ?? ""} className="flex justify-between gap-4 py-1">
               <Text className="shrink-0 text-muted">{k}</Text>
               <Text className="text-right">{v}</Text>
             </View>

@@ -43,7 +43,7 @@ export default function Verify() {
             ["人脸状态", me.faceVerified ? "已核验 ✓" : "未核验"],
             ["认证时间", fmt(me.realNameAt, "YYYY-MM-DD HH:mm")],
           ].map(([k, v]) => (
-            <View key={k} className="flex justify-between border-0 border-b border-solid border-line py-4 text-[15px]">
+            <View key={k ?? ""} className="flex justify-between border-0 border-b border-solid border-line py-4 text-[15px]">
               <Text>{k}</Text>
               <Text>{v}</Text>
             </View>

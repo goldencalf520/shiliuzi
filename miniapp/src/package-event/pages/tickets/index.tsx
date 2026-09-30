@@ -87,7 +87,7 @@ export default function Tickets() {
       </View>
       <BottomBar>
         <Button size="lg" className="w-full" disabled={!purchasable || !chosen} onClick={() => chosen && go(nextStepUrl(id, chosen, d.event.realnameMode))}>
-          {!purchasable ? "当前不在报名时间" : chosen ? `下一步 · ${chosen.mode === "team" || chosen.kind === "athlete" ? "选择报名者" : "确认订单"}` : "请选择票种"}
+          {!purchasable ? "当前不在报名时间" : chosen ? `下一步 · ${nextStepUrl(id, chosen, d.event.realnameMode).includes("/confirm/") ? "确认订单" : nextStepUrl(id, chosen, d.event.realnameMode).includes("/agreement/") ? "阅读参赛协议" : "选择报名者"}` : "请选择票种"}
         </Button>
       </BottomBar>
     </View>
